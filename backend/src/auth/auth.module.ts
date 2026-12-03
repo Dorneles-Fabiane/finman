@@ -4,7 +4,7 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { AuthService } from "./auth.service.js";
 import { AuthController } from "./auth.controller.js";
 import { UsersModule } from "../users/users.module.js";
-import { AuthRepository } from "./auth.repository.js";
+import { AuthRepository } from "./repositories/auth.repository.js";
 import { RefreshTokenModel, RefreshTokenSchema } from "./models/refresh-token.model.js";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard.js";
 

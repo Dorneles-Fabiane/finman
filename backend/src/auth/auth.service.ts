@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { LoginDto } from "./schemas/login.schema.js";
 import * as bcrypt from "bcryptjs";
 import { UsersService } from "../users/users.service.js";
-import { AuthRepository } from "./auth.repository.js";
+import { AuthRepository } from "./repositories/auth.repository.js";
 import { createRefreshTokenSchema } from "./schemas/refresh-token.schema.js";
 import { JwtPayload } from "./decorators/current-user.decorator.js";
 
@@ -25,10 +25,10 @@ import { JwtPayload } from "./decorators/current-user.decorator.js";
     if (!isPasswordValid) {
       throw new UnauthorizedException('Email ou senha inválidos')
     }
-    
+
     //sub para padronização RFC 7519
     const payload = { sub: user.id, email: user.email, role: user.role}
-  
+
     const {accessToken, refreshToken} = await this.generateTokens(payload)
 
     await this.saveRefreshToken(payload.sub, refreshToken)
@@ -76,7 +76,7 @@ import { JwtPayload } from "./decorators/current-user.decorator.js";
     })
 
     const deletedToken = await this.authRepository.deleteByRefreshToken(refreshToken)
-    
+
     if (!deletedToken || deletedToken.deletedCount === 0) {
       throw new UnauthorizedException('O token fornecido não é válido!');
     }
@@ -106,15 +106,15 @@ import { JwtPayload } from "./decorators/current-user.decorator.js";
   }> {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
-      expiresIn: '15m', 
+      expiresIn: '15m',
       }),
 
       this.jwtService.signAsync(payload, {
         secret: process.env.JWT_REFRESH_SECRET,
-        expiresIn: '2d', 
+        expiresIn: '2d',
       })
     ])
 
     return {accessToken, refreshToken}
-  } 
+  }
 }

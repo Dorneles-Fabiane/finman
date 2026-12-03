@@ -19,8 +19,9 @@ export class UserModel {
   passwordHash: string;
 
   @Prop({ 
+    type: String,
     required: true,
-    enum: UserRole,
+    enum: Object.values(UserRole),
   })
   role: UserRole;
 
