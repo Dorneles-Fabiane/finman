@@ -12,7 +12,7 @@ export class UsersService {
         private readonly usersRepository: IUserRepository,
     ) {}
 
-    async createTeamMember(dto: CreateUserDto, currentUserId: string): Promise<Omit<User, 'passwordHash'>> {
+    async createTeamMember(dto: CreateUserDto, currentUserId: string): Promise<User> {
         const currentUser = await this.usersRepository.findById(currentUserId);
 
         if (!currentUser) {
@@ -40,14 +40,14 @@ export class UsersService {
         }
 
         const existingUser = await this.usersRepository.findByEmail(dto.email);
-        
+
         if (existingUser) {
             throw new ConflictException('Email já cadastrado no sistema');
         }
 
        const passwordHash = await bcrypt.hash(dto.password, 10);
 
-       const createdUser = await this.usersRepository.create({
+       return this.usersRepository.create({
             name: dto.name,
             email: dto.email,
             passwordHash,
@@ -55,9 +55,6 @@ export class UsersService {
             companyId: currentUser.companyId,
             active: true,
        });
-
-       const { passwordHash: _, ...userWithoutPassword } = createdUser;
-       return userWithoutPassword;
     }
 
     async findByEmail (email: string) {
