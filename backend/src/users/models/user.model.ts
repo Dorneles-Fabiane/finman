@@ -15,10 +15,10 @@ export class UserModel {
   @Prop({ required: true, unique: true })
   email: string;
 
-  @Prop({ required: true })
+  @Prop({ required: true, select: false })
   passwordHash: string;
 
-  @Prop({ 
+  @Prop({
     type: String,
     required: true,
     enum: Object.values(UserRole),

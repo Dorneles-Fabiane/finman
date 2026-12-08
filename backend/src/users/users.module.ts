@@ -3,7 +3,7 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { UserModel, UserSchema } from "./models/user.model.js";
 import { UsersController } from "./users.controller.js";
 import { UsersService } from "./users.service.js";
-import { USER_REPOSITORY } from "./repositories/users.repository.interface.js";
+import { USER_AUTH_REPOSITORY, USER_REPOSITORY } from "./repositories/users.repository.interface.js";
 import { UsersRepository } from "./repositories/users.repository.js";
 import { AuthModule } from "../auth/auth.module.js";
 
@@ -19,9 +19,17 @@ import { AuthModule } from "../auth/auth.module.js";
     {
       provide: USER_REPOSITORY,
       useClass: UsersRepository
+    },
+    {
+      provide: USER_AUTH_REPOSITORY,
+      useClass: UsersRepository
     }
   ],
-  exports: [UsersService, USER_REPOSITORY]
+  exports: [
+    UsersService,
+    USER_REPOSITORY,
+    USER_AUTH_REPOSITORY
+  ]
 })
 
 export class UsersModule {}

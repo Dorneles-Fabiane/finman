@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model } from "mongoose";
 import { IUserRepository } from "./users.repository.interface.js";
-import { User } from "../entities/user.entity.js";
+import { User, UserAuthCredentials } from "../entities/user.entity.js";
 import { UserDocument, UserModel } from '../models/user.model.js'
 
 @Injectable()
@@ -20,11 +20,11 @@ async create(userData: Omit<User, 'id' | 'createdAt'>): Promise<User> {
 
 async findByEmail(email: string): Promise<User | null> {
     const doc = await this.userModel.findOne({ email }).exec();
-    
+
     if (!doc) {
     return null;
   }
-    
+
     return this.toDomain(doc);
 }
 
@@ -38,12 +38,31 @@ async findAllByCompany(companyId: string): Promise<User[]> {
     return docs.map((doc) => this.toDomain(doc));
 }
 
+async getPasswordHash(id: string): Promise<UserAuthCredentials | null>  {
+  const doc = await this.userModel
+    .findById(id)
+    .select('+passwordHash')
+    .lean()
+
+  if (!doc || !doc.passwordHash) {
+    return null
+  }
+
+  return {
+    id: doc._id.toString(),
+    email: doc.email,
+    passwordHash: doc.passwordHash,
+    role: doc.role,
+    companyId: doc.companyId,
+    active: doc.active
+  }
+}
+
 private toDomain(doc: UserDocument): User {
     return new User({
         id: doc._id.toString(),
         name: doc.name,
         email: doc.email,
-        passwordHash: doc.passwordHash,
         role: doc.role,
         companyId: doc.companyId,
         active: doc.active,

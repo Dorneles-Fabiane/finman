@@ -57,7 +57,7 @@ describe("UsersRepository", () => {
       expect(userCreated.id).toBeDefined()
       expect(userCreated.name).toBe(userInput.name)
       expect(userCreated.email).toBe(userInput.email)
-      expect(userCreated.passwordHash).toBe(userInput.passwordHash)
+      expect(userCreated).not.toHaveProperty('passwordHash')
       expect(userCreated.role).toBe(userInput.role)
       expect(userCreated.companyId).toBe(userInput.companyId)
       expect(userCreated.active).toBe(userInput.active)
