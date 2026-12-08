@@ -4,10 +4,10 @@ import { App } from "supertest/types.js"
 import request from "supertest"
 import { getModelToken, MongooseModule } from "@nestjs/mongoose"
 import { UsersModule } from "../src/users/users.module.js"
-import { createTestUser } from "./helpers/create-test-user.helper.js"
 import { UserDocument, UserModel } from "../src/users/models/user.model.js"
 import { Model } from "mongoose"
 import { UserRole } from "../src/users/entities/user.entity.js"
+import { loginTestUser } from "./helpers/login-test-user.helper.js"
 
 describe('Users (e2e)', () => {
   let moduleRef: TestingModule
@@ -40,16 +40,9 @@ describe('Users (e2e)', () => {
     }
   })
 
-  describe('POST /', () => {
+  describe('POST /users', () => {
     it('should create a team member when authenticated as admin', async () => {
-      const { user, plainPassword } = await createTestUser({ userModel })
-
-      const login = await request(app.getHttpServer())
-        .post('/auth/login')
-        .send({
-          email: user.email,
-          password: plainPassword
-        })
+      const { accessToken } = await loginTestUser({ app, userModel })
 
       const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -63,7 +56,7 @@ describe('Users (e2e)', () => {
 
       const createdTeamMember = await request(app.getHttpServer())
         .post('/users')
-        .set('Authorization', `Bearer ${login.body.accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send(userDto)
 
       expect(createdTeamMember.statusCode).toBe(201)
@@ -109,23 +102,17 @@ describe('Users (e2e)', () => {
     })
 
     it('should return ForbiddenException when authenticated user is not an admin', async () => {
-      const { user, plainPassword } = await createTestUser({
+      const { accessToken } = await loginTestUser({
+        app,
         userModel,
         overrides: {
           role: UserRole.STORE,
         }
       })
 
-      const login = await request(app.getHttpServer())
-        .post('/auth/login')
-        .send({
-          email: user.email,
-          password: plainPassword
-        })
+      const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-        const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-        const userDto = {
+      const userDto = {
         name: `user-${uniqueId}`,
         email: `user-${uniqueId}@test.com`,
         password: 'test-password',
@@ -135,25 +122,18 @@ describe('Users (e2e)', () => {
 
       const createdTeamMember = await request(app.getHttpServer())
         .post('/users')
-        .set('Authorization', `Bearer ${login.body.accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send(userDto)
 
       expect(createdTeamMember.statusCode).toBe(403)
     })
 
     it('should return ForbiddenException when trying to create a user with a role not allowed', async () => {
-      const { user, plainPassword } = await createTestUser({ userModel })
+      const { accessToken } = await loginTestUser({ app, userModel })
 
-      const login = await request(app.getHttpServer())
-        .post('/auth/login')
-        .send({
-          email: user.email,
-          password: plainPassword
-        })
+      const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-        const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-        const userDto = {
+      const userDto = {
         name: `user-${uniqueId}`,
         email: `user-${uniqueId}@test.com`,
         password: 'test-password',
@@ -163,25 +143,18 @@ describe('Users (e2e)', () => {
 
       const createdTeamMember = await request(app.getHttpServer())
         .post('/users')
-        .set('Authorization', `Bearer ${login.body.accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send(userDto)
 
       expect(createdTeamMember.statusCode).toBe(403)
     })
 
     it('should return ConflictException when email is already registered', async () => {
-      const { user, plainPassword } = await createTestUser({ userModel })
+      const { user, accessToken } = await loginTestUser({ app, userModel })
 
-      const login = await request(app.getHttpServer())
-        .post('/auth/login')
-        .send({
-          email: user.email,
-          password: plainPassword
-        })
+      const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-        const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-        const userDto = {
+      const userDto = {
         name: `user-${uniqueId}`,
         email: user.email,
         password: 'test-password',
@@ -191,25 +164,18 @@ describe('Users (e2e)', () => {
 
       const createdTeamMember = await request(app.getHttpServer())
         .post('/users')
-        .set('Authorization', `Bearer ${login.body.accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send(userDto)
 
       expect(createdTeamMember.statusCode).toBe(409)
     })
 
     it('should throw BadRequestException when request payload is invalid', async () => {
-      const { user, plainPassword } = await createTestUser({ userModel })
+      const { user, accessToken } = await loginTestUser({ app, userModel })
 
-      const login = await request(app.getHttpServer())
-        .post('/auth/login')
-        .send({
-          email: user.email,
-          password: plainPassword
-        })
+      const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-        const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-        const userDto = {
+      const userDto = {
         name: `user-${uniqueId}`,
         wrongField: user.email,
         password: 'test-password',
@@ -218,7 +184,7 @@ describe('Users (e2e)', () => {
 
       const createdTeamMember = await request(app.getHttpServer())
         .post('/users')
-        .set('Authorization', `Bearer ${login.body.accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send(userDto)
 
       expect(createdTeamMember.statusCode).toBe(400)
@@ -227,18 +193,11 @@ describe('Users (e2e)', () => {
 
   describe('GET /me', () => {
     it('should return authenticated user data', async () => {
-      const { user, plainPassword } = await createTestUser({ userModel })
-
-      const login = await request(app.getHttpServer())
-        .post('/auth/login')
-        .send({
-          email: user.email,
-          password: plainPassword
-        })
+      const { user, accessToken } = await loginTestUser({ app, userModel })
 
       const response = await request(app.getHttpServer())
         .get('/users/me')
-        .set('Authorization', `Bearer ${login.body.accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
 
       expect(response.statusCode).toBe(200)
 

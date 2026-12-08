@@ -55,7 +55,7 @@ describe('Auth (e2e)', () => {
     }
   })
 
-  describe('login', () => {
+  describe('POST /auth/login', () => {
     it('should login with valid credentials', async () => {
       const { user, plainPassword } = await createTestUser({ userModel })
 
@@ -124,7 +124,7 @@ describe('Auth (e2e)', () => {
     })
   })
 
-  describe('logout', () => {
+  describe('POST /auth/logout', () => {
     it('should delete refresh token on logout', async () => {
       const { user, plainPassword } = await createTestUser({ userModel })
 
@@ -156,7 +156,7 @@ describe('Auth (e2e)', () => {
     })
   })
 
-  describe('refreshtoken', () => {
+  describe('POST /auth/refreshtoken', () => {
     it('should rotate refresh token and return a new pair', async () => {
       const { user, plainPassword } = await createTestUser({ userModel })
 
