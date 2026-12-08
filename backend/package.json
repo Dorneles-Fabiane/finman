@@ -15,7 +15,7 @@
     "start:debug": "nest start --debug --watch --env-file .env",
     "start:prod": "node dist/main",
     "lint": "oxlint --type-aware src/ test/",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --verbose",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --verbose --runInBand",
     "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch",
     "test:cov": "NODE_OPTIONS=--experimental-vm-modules jest --coverage",
     "test:debug": "NODE_OPTIONS=--experimental-vm-modules jest --inspect-brk --runInBand",
