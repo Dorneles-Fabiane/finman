@@ -19,7 +19,7 @@
     "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch",
     "test:cov": "NODE_OPTIONS=--experimental-vm-modules jest --coverage",
     "test:debug": "NODE_OPTIONS=--experimental-vm-modules jest --inspect-brk --runInBand",
-    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest run --config ./jest.config.e2e.ts"
+    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config ./jest.config.ts --testPathPatterns=e2e"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
@@ -39,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@jest/globals": "^30.5.2",
     "@nestjs/cli": "^12.0.0",
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
