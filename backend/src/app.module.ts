@@ -16,10 +16,7 @@ import { AuthModule } from './auth/auth.module.js';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) =>({
-        uri:
-        process.env.MONGO_TEST_URI ??
-        configService.get<string>('MONGO_TEST_URI') ??
-        configService.get<string>('MONGO_URI'),
+        uri: configService.get<string>('MONGO_URI')
       })
     }),
     AuthModule,
