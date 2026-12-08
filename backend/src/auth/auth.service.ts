@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from '@nestjs/jwt';
 import type { LoginDto } from "./schemas/login.schema.js";
 import * as bcrypt from "bcryptjs";
@@ -6,10 +6,14 @@ import { UsersService } from "../users/users.service.js";
 import { AuthRepository } from "./repositories/auth.repository.js";
 import { createRefreshTokenSchema } from "./schemas/refresh-token.schema.js";
 import { JwtPayload } from "./decorators/current-user.decorator.js";
+import { USER_AUTH_REPOSITORY, type IUserAuthRepository } from "../users/repositories/users.repository.interface.js";
 
 @Injectable()
   export class AuthService {
   constructor(
+    @Inject(USER_AUTH_REPOSITORY)
+    private readonly userAuthRepository: IUserAuthRepository,
+
     private jwtService: JwtService,
     private readonly userService: UsersService,
     private readonly authRepository: AuthRepository
@@ -21,7 +25,16 @@ import { JwtPayload } from "./decorators/current-user.decorator.js";
       throw new UnauthorizedException('Email ou senha inválidos')
     }
 
-    const isPasswordValid = await bcrypt.compare(dto.password, user.passwordHash)
+    const userAuthCredentials = await this.userAuthRepository.getPasswordHash(user.id)
+
+    if(!userAuthCredentials) {
+      throw new UnauthorizedException('Email ou senha inválidos')
+    }
+
+    const isPasswordValid = await bcrypt.compare(
+      dto.password,
+      userAuthCredentials.passwordHash
+    )
     if (!isPasswordValid) {
       throw new UnauthorizedException('Email ou senha inválidos')
     }

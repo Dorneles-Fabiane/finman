@@ -3,14 +3,13 @@ export enum UserRole {
     ADMIN = 'ADMIN',
     STORE = 'STORE',
     TECHNICIAN = 'TECHNICIAN',
-    BILLING = 'BILLING',  
+    BILLING = 'BILLING',
 }
 
 export class User {
      id: string;
      name: string;
      email: string;
-     passwordHash: string;
      role: UserRole;
      companyId: string;
      active: boolean;
@@ -19,4 +18,13 @@ export class User {
      constructor(partial: Partial<User>) {
         Object.assign(this, partial)
      }
+}
+
+export interface UserAuthCredentials {
+  id: string;
+  email: string;
+  passwordHash: string;
+  role: UserRole;
+  companyId: string;
+  active: boolean;
 }

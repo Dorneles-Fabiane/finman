@@ -8,10 +8,11 @@ import { UserModel } from "../users/models/user.model.js"
 import { RefreshTokenModel } from "./models/refresh-token.model.js"
 import { getModelToken } from "@nestjs/mongoose"
 import { UsersRepository } from '../users/repositories/users.repository.js'
-import { USER_REPOSITORY } from '../users/repositories/users.repository.interface.js'
+import { USER_AUTH_REPOSITORY, USER_REPOSITORY } from '../users/repositories/users.repository.interface.js'
 import { faker } from '@faker-js/faker'
 import { UserRole } from '../users/entities/user.entity.js'
 import { UnauthorizedException } from '@nestjs/common'
+import * as bcrypt from 'bcryptjs'
 
 
 describe('AuthService', () => {
@@ -23,7 +24,6 @@ describe('AuthService', () => {
     _id: faker.database.mongodbObjectId(),
     name: faker.person.fullName(),
     email: faker.internet.email(),
-    passwordHash: '$2a$12$XsJVlXJCjfsky5onq4Hr8OucJ7yTgkNbq/xd4StJtfDnaSUTXMhby',
     role: UserRole.ADMIN,
     companyId: faker.string.alphanumeric(64),
     active: true,
@@ -31,16 +31,24 @@ describe('AuthService', () => {
   }
 
   const execMock = jest.fn<() => Promise<unknown>>()
+  const leanMock = jest.fn<() => Promise<unknown>>()
+  const selectMock = jest.fn<(...args: unknown[]) => {
+    lean: typeof leanMock
+  }>().mockReturnValue({
+    lean: leanMock,
+  })
 
   const userModelMock = {
     create: jest.fn(),
     findById: jest.fn<(...args: unknown[]) => {
-      exec: () => Promise<unknown>
+      exec: typeof execMock
+      select: typeof selectMock
     }>().mockReturnValue({
       exec: execMock,
+      select: selectMock,
     }),
     findOne: jest.fn<(...args: unknown[]) => {
-      exec: () => Promise<unknown>
+      exec: typeof execMock
     }>().mockReturnValue({
       exec: execMock,
     })
@@ -56,6 +64,10 @@ describe('AuthService', () => {
     process.env.JWT_REFRESH_SECRET = 'test-refresh-secret'
     jest.clearAllMocks()
 
+    selectMock.mockReturnValue({ lean: leanMock })
+    userModelMock.findById.mockReturnValue({ exec: execMock, select: selectMock })
+    userModelMock.findOne.mockReturnValue({ exec: execMock })
+
     moduleRef = await Test.createTestingModule({
       imports: [
         JwtModule.register({
@@ -70,6 +82,10 @@ describe('AuthService', () => {
         UsersRepository,
         {
           provide: USER_REPOSITORY,
+          useExisting: UsersRepository
+        },
+        {
+          provide: USER_AUTH_REPOSITORY,
           useExisting: UsersRepository
         },
         {
@@ -97,10 +113,19 @@ describe('AuthService', () => {
         email: faker.internet.email(),
         password: 'senha123'
       }
+      const hashedPassword = await bcrypt.hash(loginData.password, 10)
 
+      // exec for findByEmail
       execMock.mockResolvedValueOnce({
         ...mockUserDoc,
         email: loginData.email,
+      })
+
+      // select+lean for getPasswordHash
+      leanMock.mockResolvedValueOnce({
+        ...mockUserDoc,
+        email: loginData.email,
+        passwordHash: hashedPassword
       })
 
       const login = await authService.login(loginData)
@@ -124,7 +149,7 @@ describe('AuthService', () => {
 
       await expect(
         authService.login(loginData)
-      ).rejects.toThrow(new UnauthorizedException('Usuário não encontrado ou inválido!'))
+      ).rejects.toThrow(new UnauthorizedException('Email ou senha inválidos'))
     })
 
     it('should throw with invalid password', async () => {
@@ -132,10 +157,17 @@ describe('AuthService', () => {
         email: faker.internet.email(),
         password: 'senhainvalida'
       }
+      const hashedPassword = await bcrypt.hash('senhaCorreta123', 10)
 
       execMock.mockResolvedValueOnce({
         ...mockUserDoc,
         email: loginData.email,
+      })
+
+      leanMock.mockResolvedValueOnce({
+        ...mockUserDoc,
+        email: loginData.email,
+        passwordHash: hashedPassword
       })
 
       await expect(
