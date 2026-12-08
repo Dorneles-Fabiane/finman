@@ -1,11 +1,13 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from '@nestjs/jwt';
-import type { LoginDto } from "./schemas/login.schema.js";
+import { randomUUID } from "crypto";
 import * as bcrypt from "bcryptjs";
 import { UsersService } from "../users/users.service.js";
 import { AuthRepository } from "./repositories/auth.repository.js";
 import { createRefreshTokenSchema } from "./schemas/refresh-token.schema.js";
 import { JwtPayload } from "./decorators/current-user.decorator.js";
+
+import type { LoginDto } from "./schemas/login.schema.js";
 
 @Injectable()
   export class AuthService {
@@ -17,8 +19,9 @@ import { JwtPayload } from "./decorators/current-user.decorator.js";
 
   async login(dto: LoginDto) {
     const user = await this.userService.findByEmail(dto.email);
+
     if(!user) {
-      throw new UnauthorizedException('Email ou senha inválidos')
+      throw new UnauthorizedException('Usuário não encontrado ou inválido!')
     }
 
     const isPasswordValid = await bcrypt.compare(dto.password, user.passwordHash)
@@ -70,10 +73,16 @@ import { JwtPayload } from "./decorators/current-user.decorator.js";
     accessToken: string;
     refreshToken: string
   }> {
-    const payload = await this.jwtService.verifyAsync<JwtPayload> (
-      refreshToken, {
-      secret: process.env.JWT_REFRESH_SECRET
-    })
+    let payload: JwtPayload
+
+    try {
+      payload = await this.jwtService.verifyAsync<JwtPayload> (
+        refreshToken, {
+        secret: process.env.JWT_REFRESH_SECRET
+      })
+    } catch {
+      throw new UnauthorizedException('O token fornecido não é válido!')
+    }
 
     const deletedToken = await this.authRepository.deleteByRefreshToken(refreshToken)
 
@@ -109,7 +118,9 @@ import { JwtPayload } from "./decorators/current-user.decorator.js";
       expiresIn: '15m',
       }),
 
-      this.jwtService.signAsync(payload, {
+      this.jwtService.signAsync(
+        { ...payload, jti: randomUUID() },
+        {
         secret: process.env.JWT_REFRESH_SECRET,
         expiresIn: '2d',
       })
