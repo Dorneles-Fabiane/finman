@@ -92,7 +92,7 @@ describe('Auth (e2e)', () => {
         })
 
       expect(res.status).toBe(401)
-      expect(res.body.message).toBe('Usuário não encontrado ou inválido!')
+      expect(res.body.message).toBe('Email ou senha inválidos')
     })
 
     it('should return unauthorized when password is wrong', async () => {

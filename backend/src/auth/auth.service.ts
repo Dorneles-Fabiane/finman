@@ -21,7 +21,7 @@ import type { LoginDto } from "./schemas/login.schema.js";
     const user = await this.userService.findByEmail(dto.email);
 
     if(!user) {
-      throw new UnauthorizedException('Usuário não encontrado ou inválido!')
+      throw new UnauthorizedException('Email ou senha inválidos')
     }
 
     const isPasswordValid = await bcrypt.compare(dto.password, user.passwordHash)
