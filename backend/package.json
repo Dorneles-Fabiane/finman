@@ -19,7 +19,7 @@
     "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch",
     "test:cov": "NODE_OPTIONS=--experimental-vm-modules jest --coverage",
     "test:debug": "NODE_OPTIONS=--experimental-vm-modules jest --inspect-brk --runInBand",
-    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config ./jest.config.ts --testPathPatterns=e2e"
+    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config ./jest.config.ts --testPathPatterns=e2e --runInBand"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
