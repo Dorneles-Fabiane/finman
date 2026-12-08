@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import * as bcrypt from 'bcryptjs'
-import { USER_REPOSITORY, type IUserRepository, type IUserAuthRepository, USER_AUTH_REPOSITORY } from "./repositories/users.repository.interface.js";
-import { User, UserAuthCredentials, UserRole } from "./entities/user.entity.js";
+import { USER_REPOSITORY, type IUserRepository } from "./repositories/users.repository.interface.js";
+import { User, UserRole } from "./entities/user.entity.js";
 import { CreateUserDto } from "./dtos/create-user.dto.js";
 
 
