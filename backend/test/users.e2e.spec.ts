@@ -35,9 +35,8 @@ describe('Users (e2e)', () => {
   })
 
   afterAll(async () => {
-    if(app) {
-      await app.close()
-    }
+    if(app) await app.close()
+    if (moduleRef) await moduleRef.close()
   })
 
   describe('POST /users', () => {
@@ -191,7 +190,7 @@ describe('Users (e2e)', () => {
     })
   })
 
-  describe('GET /me', () => {
+  describe('GET /users/me', () => {
     it('should return authenticated user data', async () => {
       const { user, accessToken } = await loginTestUser({ app, userModel })
 

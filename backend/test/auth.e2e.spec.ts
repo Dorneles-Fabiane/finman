@@ -50,9 +50,8 @@ describe('Auth (e2e)', () => {
   })
 
   afterAll(async () => {
-    if (app) {
-      await app.close()
-    }
+    if(app) await app.close()
+    if (moduleRef) await moduleRef.close()
   })
 
   describe('POST /auth/login', () => {

@@ -1,14 +1,15 @@
 import { Model } from 'mongoose'
 import * as bcryptjs from 'bcryptjs'
 import { UserRole } from '../../src/users/entities/user.entity.js'
+import { UserDocument } from '../../src/users/models/user.model.js'
 
-export interface CreateTestUserOptions<TUser = Record<string, unknown>> {
+export interface CreateTestUserOptions<TUser = UserDocument> {
   userModel: Model<any>
   plainPassword?: string
   overrides?: Partial<TUser>
 }
 
-export async function createTestUser<TUser = Record<string, unknown>>({
+export async function createTestUser<TUser = UserDocument>({
   userModel,
   plainPassword = 'Password123!',
   overrides = {}
