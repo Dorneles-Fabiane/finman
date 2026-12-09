@@ -15,11 +15,11 @@
     "start:debug": "nest start --debug --watch --env-file .env",
     "start:prod": "node dist/main",
     "lint": "oxlint --type-aware src/ test/",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --verbose",
-    "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch",
-    "test:cov": "NODE_OPTIONS=--experimental-vm-modules jest --coverage",
-    "test:debug": "NODE_OPTIONS=--experimental-vm-modules jest --inspect-brk --runInBand",
-    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest run --config ./jest.config.e2e.ts"
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest src --testPathIgnorePatterns=\\.e2e\\.spec\\.ts$ --verbose",
+    "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest src --watch",
+    "test:cov": "NODE_OPTIONS=--experimental-vm-modules jest --coverage --runInBand",
+    "test:debug": "NODE_OPTIONS='--experimental-vm-modules --inspect' jest --runInBand",
+    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config ./jest.config.ts --testPathPatterns=e2e --runInBand"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",

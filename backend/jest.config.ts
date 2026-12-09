@@ -5,7 +5,8 @@ import type { Config } from 'jest';
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 
 const config: Config = {
-  rootDir: 'src',
+  rootDir: '.',
+  roots: ['<rootDir>/src', '<rootDir>/test'],
   testRegex: '.*\\.spec\\.ts$',
   transform: {
     '^.+\\.ts$': [

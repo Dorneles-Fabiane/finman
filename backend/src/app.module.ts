@@ -25,9 +25,9 @@ import { AuthModule } from './auth/auth.module.js';
 
   controllers: [
     AppController, //pode ser removido mas vou deixar por enquanto
-  ], 
+  ],
   providers: [
     AppService, //pode ser removido mas vou deixar por enquanto
-  ], 
+  ],
 })
 export class AppModule {}

@@ -11,10 +11,12 @@ import { JwtAuthGuard } from "./guards/jwt-auth.guard.js";
 @Module({
   imports: [
     forwardRef(() => UsersModule),
-    JwtModule.register({
+    JwtModule.registerAsync({
+    useFactory: () => ({
       secret: process.env.JWT_SECRET,
       signOptions: { expiresIn: '15m' }
-    }),
+    })
+  }),
     MongooseModule.forFeature([
       {name: RefreshTokenModel.name, schema: RefreshTokenSchema}
     ])
