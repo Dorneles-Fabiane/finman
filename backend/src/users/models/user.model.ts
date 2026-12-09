@@ -26,8 +26,7 @@ export class UserModel {
   })
   role: UserRole;
 
-  //Débito técnico - adicionar ref após criação da company
-  @Prop({ type: String, required: true })
+  @Prop({ type: String, required: true, ref: CompanyModel.name })
   companyId: string;
 
   @Prop({ type: Boolean, required: true, default: true })
