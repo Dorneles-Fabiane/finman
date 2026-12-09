@@ -8,11 +8,11 @@ export type RefreshTokenDocument = HydratedDocument<RefreshTokenModel>;
 export class RefreshTokenModel {
   @Prop({type: Types.ObjectId, ref: 'User', required: true})
   userId: Types.ObjectId
-  
-  @Prop({required: true, unique: true})
+
+  @Prop({type: String, required: true, unique: true})
   refreshToken: string
 
-  @Prop({required: true, expires: 0})
+  @Prop({type: Date, required: true, expires: 0})
   expiresIn: Date
 }
 
