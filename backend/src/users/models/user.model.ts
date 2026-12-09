@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { UserRole } from '../entities/user.entity.js';
 import { HydratedDocument } from 'mongoose';
+import { CompanyModel } from '../../companies/models/company.model.js';
 
 export type UserDocument = HydratedDocument<UserModel> & {
   createdAt?: Date
@@ -9,13 +10,13 @@ export type UserDocument = HydratedDocument<UserModel> & {
 
 @Schema({ collection: 'users', timestamps: true })
 export class UserModel {
-  @Prop({ required: true, trim: true })
+  @Prop({ type: String, required: true, trim: true })
   name: string;
 
-  @Prop({ required: true, unique: true })
+  @Prop({ type: String, required: true, unique: true })
   email: string;
 
-  @Prop({ required: true, select: false })
+  @Prop({ type: String, required: true, select: false })
   passwordHash: string;
 
   @Prop({
@@ -26,10 +27,10 @@ export class UserModel {
   role: UserRole;
 
   //Débito técnico - adicionar ref após criação da company
-  @Prop({ required: true })
+  @Prop({ type: String, required: true })
   companyId: string;
 
-  @Prop({ required: true, default: true })
+  @Prop({ type: Boolean, required: true, default: true })
   active: boolean;
 }
 
