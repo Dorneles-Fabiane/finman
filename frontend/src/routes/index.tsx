@@ -3,10 +3,11 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/authContext';
 import { Layout } from '../components/Layout';
 import { Login } from '../pages/Login';
-import { Dashboard } from '../pages/Dashboard';
+import { Home } from '../pages/Home';
+import { UsersList } from '../pages/Users';
 
 function PrivateRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated } = useAuth();
   return isAuthenticated ? children : <Navigate to="/" replace />;
 }
 
@@ -14,21 +15,21 @@ interface AppRoutesProps {
   toggleTheme: () => void;
 }
 
-export function AppRoutes({toggleTheme}: AppRoutesProps) {
+export function AppRoutes({ toggleTheme }: AppRoutesProps) {
   return (
     <BrowserRouter>
       <Routes>
         <Route element={<Layout toggleTheme={toggleTheme} />}>
-          
+
           <Route path="/" element={<Login />} />
 
-          <Route 
-            path="/home" 
+          <Route
+            path="/home"
             element={
               <PrivateRoute>
-                <Dashboard />
+                <Home />
               </PrivateRoute>
-            } 
+            }
           />
 
         </Route>
