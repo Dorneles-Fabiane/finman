@@ -1,94 +1,60 @@
-import { Outlet, useNavigate } from 'react-router-dom';
-import styled from 'styled-components';
+import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/authContext';
+import { Sidebar, type MenuItem } from '../Sidebar';
+import {
+  ActionButton,
+  BodyRow,
+  BrandLogo,
+  HeaderActions,
+  LayoutContainer,
+  LogoutButton,
+  PageArea,
+  PageContent,
+  TopHeader,
+} from './styles';
 
-const Container = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  background-color: ${({ theme }) => theme.colors.background};
-  color: ${({ theme }) => theme.colors.text};
-  transition: background-color 0.3s ease, color 0.3s ease;
-`;
-
-const Header = styled.header`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  padding: 1.5rem 5rem;
-  box-sizing: border-box;
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-  background-color: ${({ theme }) => theme.colors.surface};
-`;
-
-const Logo = styled.h2`
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: ${({ theme }) => theme.colors.accent};
-  letter-spacing: -0.5px;
-`;
-
-const Actions = styled.div`
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-`;
-
-const Button = styled.button`
-  background-color: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  padding: 0.5rem 1rem;
-  font-size: 0.9rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: all 0.2s;
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.accent};
-  }
-`;
-
-const LogoutButton = styled(Button)`
-  border-color: #ff4d4f;
-  color: #ff4d4f;
-
-  &:hover {
-    background-color: #ff4d4f;
-    color: #ffffff;
-  }
-`;
+const menuItems: MenuItem[] = [
+  { label: 'Usuários', to: '/' },
+];
 
 interface LayoutProps {
   toggleTheme: () => void;
 }
 
 export function Layout({ toggleTheme }: LayoutProps) {
-  const { isAuthenticated, logout } = useAuth()
+  const { isAuthenticated, logout } = useAuth();
 
   const handleLogout = async () => {
-    await logout()
-  }
+    await logout();
+  };
 
   return (
-    <Container>
-      <Header>
-        <Logo>FinMan</Logo>
-        
-        <Actions>
-          <Button onClick={toggleTheme}>Alternar Tema</Button>
+    <LayoutContainer>
+      <TopHeader>
+        <BrandLogo to="/home">FinMan</BrandLogo>
 
-          { isAuthenticated && (
-            <LogoutButton onClick={handleLogout}>Sair</LogoutButton>
+        <HeaderActions>
+          <ActionButton type="button" onClick={toggleTheme}>
+            Alternar Tema
+          </ActionButton>
+
+          {isAuthenticated && (
+            <LogoutButton type="button" onClick={handleLogout}>
+              Sair
+            </LogoutButton>
           )}
-        </Actions>
-      </Header>
+        </HeaderActions>
+      </TopHeader>
 
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <Outlet />
-      </main>
-    </Container>
+      <BodyRow>
+        {isAuthenticated && <Sidebar items={menuItems} />}
+
+        <PageArea>
+          <PageContent>
+            <Outlet />
+          </PageContent>
+        </PageArea>
+      </BodyRow>
+    </LayoutContainer>
   );
 }
