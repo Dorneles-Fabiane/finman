@@ -1,8 +1,8 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { Model } from "mongoose";
-import { IUserRepository } from "./users.repository.interface.js";
-import { User, UserAuthCredentials } from "../entities/user.entity.js";
+import { Injectable } from "@nestjs/common"
+import { InjectModel } from "@nestjs/mongoose"
+import { Model } from "mongoose"
+import { IUserRepository } from "./users.repository.interface.js"
+import { User, UserAuthCredentials, UserRole } from "../entities/user.entity.js"
 import { UserDocument, UserModel } from '../models/user.model.js'
 
 @Injectable()
@@ -18,25 +18,57 @@ async create(userData: Omit<User, 'id' | 'createdAt'>): Promise<User> {
     return this.toDomain(saved);
 }
 
-async findByEmail(email: string): Promise<User | null> {
-    const doc = await this.userModel.findOne({ email }).exec();
+  async findByEmail(email: string): Promise<User | null> {
+    const doc = await this.userModel.findOne({ email }).exec()
 
     if (!doc) {
-    return null;
+      return null
+    }
+
+    return this.toDomain(doc)
   }
 
-    return this.toDomain(doc);
-}
+  async findById(id: string): Promise<User | null> {
+    const doc = await this.userModel.findById(id).exec()
 
-async findById(id: string): Promise<User | null> {
-    const doc = await this.userModel.findById(id).exec();
-    return doc ? this.toDomain(doc) : null
-}
+    if (!doc) {
+      return null
+    }
 
-async findAllByCompany(companyId: string): Promise<User[]> {
-    const docs = await this.userModel.find({ companyId }).exec();
-    return docs.map((doc) => this.toDomain(doc));
-}
+    return this.toDomain(doc)
+  }
+
+  async findAllByCompany(companyId: string): Promise<User[]> {
+    const docs = await this.userModel
+      .find({ companyId, role: { $ne: UserRole.SUPER_ADMIN } })
+      .exec()
+
+    return docs.map((doc) => this.toDomain(doc))
+  }
+
+  async edit(
+    id: string,
+    userData: Partial<Omit<User, 'id' | 'createdAt'>>
+  ): Promise<User | null> {
+    const updatedUser = await this.userModel
+      .findOneAndUpdate(
+        { _id: id },
+        { $set: userData },
+        { new: true }
+      )
+      .exec()
+
+    if (!updatedUser) {
+      return null
+    }
+
+    return this.toDomain(updatedUser)
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const result = await this.userModel.deleteOne({ _id: id }).exec()
+    return result.deletedCount > 0
+  }
 
 async getPasswordHash(id: string): Promise<UserAuthCredentials | null>  {
   const doc = await this.userModel
@@ -68,6 +100,6 @@ private toDomain(doc: UserDocument): User {
         active: doc.active,
         createdAt: doc.createdAt,
 
-    });
+    })
 }
 }
