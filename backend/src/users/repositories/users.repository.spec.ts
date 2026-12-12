@@ -131,15 +131,16 @@ describe("UsersRepository", () => {
   })
 
   describe('findAllByCompany', () => {
-    it('should find users by company id', async () => {
+    it('should find users by company id excluding SUPER_ADMIN', async () => {
       const companyId = faker.database.mongodbObjectId()
       const otherCompanyId = faker.database.mongodbObjectId()
 
       await Promise.all([
-        userRepository.create(buildUserInput({ companyId })),
-        userRepository.create(buildUserInput({ companyId })),
-        userRepository.create(buildUserInput({ companyId })),
-        userRepository.create(buildUserInput({ companyId: otherCompanyId }))
+        userRepository.create(buildUserInput({ companyId, role: UserRole.STORE })),
+        userRepository.create(buildUserInput({ companyId, role: UserRole.TECHNICIAN })),
+        userRepository.create(buildUserInput({ companyId, role: UserRole.BILLING })),
+        userRepository.create(buildUserInput({ companyId, role: UserRole.SUPER_ADMIN })),
+        userRepository.create(buildUserInput({ companyId: otherCompanyId, role: UserRole.STORE }))
       ])
 
       const foundUsers = await userRepository.findAllByCompany(companyId)
@@ -147,6 +148,7 @@ describe("UsersRepository", () => {
       expect(foundUsers).toHaveLength(3)
       expect(foundUsers.every((user) => user instanceof User)).toBe(true)
       expect(foundUsers.every((user) => user.companyId === companyId)).toBe(true)
+      expect(foundUsers.every((user) => user.role !== UserRole.SUPER_ADMIN)).toBe(true)
     })
 
     it('should return an empty array if no users registered for that company', async () => {
@@ -154,7 +156,56 @@ describe("UsersRepository", () => {
         faker.database.mongodbObjectId()
       )
 
-      expect(foundUsers.length).toBe(0)
+      expect(foundUsers).toEqual([])
+    })
+  })
+
+  describe('edit', () => {
+    it('should update user fields and return mapped domain entity', async () => {
+      const createdUser = await userRepository.create(
+        buildUserInput({ name: 'Nome Antigo', role: UserRole.STORE, active: true })
+      )
+      const newEmail = faker.internet.email()
+
+      const updatedUser = await userRepository.edit(createdUser.id, {
+        name: 'Nome Atualizado',
+        email: newEmail,
+        active: false,
+      })
+
+      expect(updatedUser).toBeInstanceOf(User)
+      expect(updatedUser?.id).toBe(createdUser.id)
+      expect(updatedUser?.name).toBe('Nome Atualizado')
+      expect(updatedUser?.email).toBe(newEmail)
+      expect(updatedUser?.active).toBe(false)
+    })
+
+    it('should return null when editing a non-existent user id', async () => {
+      const updatedUser = await userRepository.edit(
+        faker.database.mongodbObjectId(),
+        { name: 'Qualquer Nome' }
+      )
+
+      expect(updatedUser).toBeNull()
+    })
+  })
+
+  describe('delete', () => {
+    it('should delete an existing user and return true', async () => {
+      const createdUser = await userRepository.create(buildUserInput())
+
+      const deleted = await userRepository.delete(createdUser.id)
+
+      expect(deleted).toBe(true)
+
+      const userInDb = await userModel.findById(createdUser.id)
+      expect(userInDb).toBeNull()
+    })
+
+    it('should return false when deleting a non-existent user id', async () => {
+      const deleted = await userRepository.delete(faker.database.mongodbObjectId())
+
+      expect(deleted).toBe(false)
     })
   })
 })
