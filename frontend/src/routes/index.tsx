@@ -32,6 +32,15 @@ export function AppRoutes({ toggleTheme }: AppRoutesProps) {
             }
           />
 
+          <Route
+            path="/users"
+            element={
+              <PrivateRoute>
+                <UsersList />
+              </PrivateRoute>
+            }
+          />
+
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

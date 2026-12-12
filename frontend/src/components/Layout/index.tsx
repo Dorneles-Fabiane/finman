@@ -1,6 +1,6 @@
-import { Outlet } from 'react-router-dom';
-import { useAuth } from '../../contexts/authContext';
-import { Sidebar, type MenuItem } from '../Sidebar';
+import { Outlet } from "react-router-dom"
+import { useAuth } from "../../contexts/authContext"
+import { Sidebar, type MenuItem } from "../Sidebar"
 import {
   ActionButton,
   BodyRow,
@@ -10,23 +10,19 @@ import {
   LogoutButton,
   PageArea,
   PageContent,
-  TopHeader,
-} from './styles';
+  TopHeader
+} from "./styles"
 
-const menuItems: MenuItem[] = [
-  { label: 'Usuários', to: '/' },
-];
+const MENU_ITEMS: MenuItem[] = [
+  { label: "Usuários", to: "/users" }
+]
 
-interface LayoutProps {
-  toggleTheme: () => void;
+type LayoutProps = {
+  toggleTheme: () => void
 }
 
 export function Layout({ toggleTheme }: LayoutProps) {
-  const { isAuthenticated, logout } = useAuth();
-
-  const handleLogout = async () => {
-    await logout();
-  };
+  const { isAuthenticated, logout } = useAuth()
 
   return (
     <LayoutContainer>
@@ -39,7 +35,7 @@ export function Layout({ toggleTheme }: LayoutProps) {
           </ActionButton>
 
           {isAuthenticated && (
-            <LogoutButton type="button" onClick={handleLogout}>
+            <LogoutButton type="button" onClick={() => void logout()}>
               Sair
             </LogoutButton>
           )}
@@ -47,7 +43,7 @@ export function Layout({ toggleTheme }: LayoutProps) {
       </TopHeader>
 
       <BodyRow>
-        {isAuthenticated && <Sidebar items={menuItems} />}
+        {isAuthenticated && <Sidebar items={MENU_ITEMS} />}
 
         <PageArea>
           <PageContent>
@@ -56,5 +52,5 @@ export function Layout({ toggleTheme }: LayoutProps) {
         </PageArea>
       </BodyRow>
     </LayoutContainer>
-  );
+  )
 }
