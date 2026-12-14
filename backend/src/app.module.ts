@@ -6,6 +6,7 @@ import { AppService } from './app.service.js';
 import { UsersModule } from './users/users.module.js'
 import { AuthModule } from './auth/auth.module.js';
 import { CompaniesModule } from './companies/companies.module.js';
+import { ClientsModule } from './clients/clients.module.js';
 
 @Module({
   imports: [
@@ -22,7 +23,8 @@ import { CompaniesModule } from './companies/companies.module.js';
     }),
     AuthModule,
     UsersModule,
-    CompaniesModule
+    CompaniesModule,
+    ClientsModule
   ],
 
   controllers: [
