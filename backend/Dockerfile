@@ -11,7 +11,7 @@ WORKDIR /usr/src/app
 COPY package.json pnpm-lock.yaml ./
 
 # 5. Instala as dependências dentro do container
-RUN pnpm install --frozen-lockfile
+RUN pnpm install
 
 # 6. Copia o restante do código
 COPY . .
