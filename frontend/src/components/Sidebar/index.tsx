@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from "react"
+import { ChevronLeft, Menu, User, X } from "lucide-react"
 import {
   CollapseButton,
   CollapsibleLabel,
@@ -10,97 +11,56 @@ import {
   SectionLabel,
   SidebarWrapper,
   StyledNavLink,
-  TopBar,
-} from './styles';
+  TopBar
+} from "./styles"
 
 export type MenuItem = {
-  label: string;
-  to: string;
-  icon?: ReactNode;
-};
+  label: string
+  to: string
+  icon?: ReactNode
+}
 
 type SidebarProps = {
-  items: MenuItem[];
-};
-
-const DefaultUserIcon = () => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-  </svg>
-);
-
-const ChevronToggleIcon = ({ collapsed }: { collapsed: boolean }) => (
-  <svg
-    width="15"
-    height="15"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    style={{
-      transform: collapsed ? 'rotate(180deg)' : 'rotate(0deg)',
-      transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
-    }}
-  >
-    <polyline points="15 18 9 12 15 6" />
-  </svg>
-);
-
-const MenuIcon = () => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="4" y1="7" x2="20" y2="7" />
-    <line x1="4" y1="12" x2="20" y2="12" />
-    <line x1="4" y1="17" x2="20" y2="17" />
-  </svg>
-);
-
-const CloseIcon = () => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
-  </svg>
-);
+  items: MenuItem[]
+}
 
 export function Sidebar({ items }: SidebarProps) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isMobileOpen, setIsMobileOpen] = useState(false)
+
+  useEffect(() => {
+    if (!isMobileOpen) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMobileOpen(false)
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [isMobileOpen])
 
   return (
     <>
-      <SidebarWrapper $collapsed={isCollapsed}>
+      <SidebarWrapper $collapsed={isCollapsed} aria-label="Barra lateral">
         <TopBar $collapsed={isCollapsed}>
           <SectionLabel $collapsed={isCollapsed}>Menu</SectionLabel>
           <CollapseButton
             type="button"
             onClick={() => setIsCollapsed((prev) => !prev)}
-            title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
+            title={isCollapsed ? "Expandir menu" : "Recolher menu"}
+            aria-label={isCollapsed ? "Expandir menu" : "Recolher menu"}
             aria-expanded={!isCollapsed}
           >
-            <ChevronToggleIcon collapsed={isCollapsed} />
+            <ChevronLeft
+              size={15}
+              strokeWidth={2.2}
+              style={{
+                transform: isCollapsed ? "rotate(180deg)" : "rotate(0deg)",
+                transition: "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+              }}
+            />
           </CollapseButton>
         </TopBar>
 
@@ -112,7 +72,7 @@ export function Sidebar({ items }: SidebarProps) {
               $collapsed={isCollapsed}
               title={isCollapsed ? item.label : undefined}
             >
-              {item.icon ?? <DefaultUserIcon />}
+              {item.icon ?? <User size={18} strokeWidth={1.8} />}
               <CollapsibleLabel $collapsed={isCollapsed}>
                 {item.label}
               </CollapsibleLabel>
@@ -122,7 +82,10 @@ export function Sidebar({ items }: SidebarProps) {
       </SidebarWrapper>
 
       {isMobileOpen && (
-        <MobileBackdrop onClick={() => setIsMobileOpen(false)} />
+        <MobileBackdrop
+          aria-hidden="true"
+          onClick={() => setIsMobileOpen(false)}
+        />
       )}
 
       <MobileMenuContainer>
@@ -135,8 +98,8 @@ export function Sidebar({ items }: SidebarProps) {
                 $collapsed={false}
                 onClick={() => setIsMobileOpen(false)}
               >
-                {item.icon ?? <DefaultUserIcon />}
-                <span>{item.label}</span>
+                {item.icon ?? <User size={18} strokeWidth={1.8} />}
+                <CollapsibleLabel $collapsed={false}>{item.label}</CollapsibleLabel>
               </StyledNavLink>
             ))}
           </MobileDropdown>
@@ -145,12 +108,16 @@ export function Sidebar({ items }: SidebarProps) {
         <MobileTriggerButton
           type="button"
           onClick={() => setIsMobileOpen((prev) => !prev)}
-          aria-label={isMobileOpen ? 'Fechar menu' : 'Abrir menu'}
+          aria-label={isMobileOpen ? "Fechar menu" : "Abrir menu"}
           aria-expanded={isMobileOpen}
         >
-          {isMobileOpen ? <CloseIcon /> : <MenuIcon />}
+          {isMobileOpen ? (
+            <X size={19} strokeWidth={2} />
+          ) : (
+            <Menu size={19} strokeWidth={2} />
+          )}
         </MobileTriggerButton>
       </MobileMenuContainer>
     </>
-  );
+  )
 }

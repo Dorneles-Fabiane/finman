@@ -12,9 +12,15 @@ import {
   PageContent,
   TopHeader
 } from "./styles"
+import { Handshake } from "lucide-react"
 
 const MENU_ITEMS: MenuItem[] = [
-  { label: "Usuários", to: "/users" }
+  { label: "Usuários", to: "/users" },
+  {
+    label: "Clientes",
+    to: "/clients",
+    icon: <Handshake size={18} strokeWidth={1.8} />
+  }
 ]
 
 type LayoutProps = {

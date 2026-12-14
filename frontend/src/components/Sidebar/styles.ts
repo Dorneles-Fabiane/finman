@@ -1,8 +1,8 @@
-import { NavLink } from 'react-router-dom';
-import styled from 'styled-components';
+import { NavLink } from "react-router-dom"
+import styled from "styled-components"
 
 export const SidebarWrapper = styled.aside<{ $collapsed: boolean }>`
-  width: ${({ $collapsed }) => ($collapsed ? '3.5rem' : '15rem')};
+  width: ${({ $collapsed }) => ($collapsed ? "3.5rem" : "15rem")};
   min-width: 0;
   height: 100%;
   min-height: 0;
@@ -13,7 +13,8 @@ export const SidebarWrapper = styled.aside<{ $collapsed: boolean }>`
   backdrop-filter: blur(10px);
   color: ${({ theme }) => theme.colors.text};
   border-right: 1px solid ${({ theme }) => theme.colors.border};
-  padding: ${({ $collapsed }) => ($collapsed ? '1rem 0.5rem' : '1.25rem 0.75rem')};
+  padding: ${({ $collapsed }) =>
+    $collapsed ? "1rem 0.5rem" : "1.25rem 0.75rem"};
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
@@ -27,26 +28,28 @@ export const SidebarWrapper = styled.aside<{ $collapsed: boolean }>`
   @media (max-width: 45rem) {
     display: none;
   }
-`;
+`
 
 export const TopBar = styled.div<{ $collapsed: boolean }>`
   display: flex;
   align-items: center;
-  justify-content: ${({ $collapsed }) => ($collapsed ? 'center' : 'space-between')};
-  padding: ${({ $collapsed }) => ($collapsed ? '0' : '0 0.35rem')};
+  justify-content: ${({ $collapsed }) => ($collapsed ? "center" : "space-between")};
+  padding: ${({ $collapsed }) => ($collapsed ? "0" : "0 0.35rem")};
   min-height: 1.875rem;
-`;
+`
 
 export const CollapsibleLabel = styled.span<{ $collapsed: boolean }>`
   display: inline-block;
-  max-width: ${({ $collapsed }) => ($collapsed ? '0' : '10rem')};
+  min-width: 0;
+  max-width: ${({ $collapsed }) => ($collapsed ? "0" : "10rem")};
   opacity: ${({ $collapsed }) => ($collapsed ? 0 : 1)};
   overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   transition:
     max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.2s ease;
-`;
+`
 
 export const SectionLabel = styled(CollapsibleLabel)`
   font-size: 0.68rem;
@@ -55,7 +58,7 @@ export const SectionLabel = styled(CollapsibleLabel)`
   letter-spacing: 0.12em;
   color: ${({ theme }) => theme.colors.text};
   opacity: ${({ $collapsed }) => ($collapsed ? 0 : 0.45)};
-`;
+`
 
 export const CollapseButton = styled.button`
   background: transparent;
@@ -84,9 +87,9 @@ export const CollapseButton = styled.button`
   &:active {
     transform: scale(0.95);
   }
-`;
+`
 
-export const NavList = styled.nav<{ $collapsed: boolean }>`
+export const NavList = styled.div<{ $collapsed: boolean }>`
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -95,20 +98,21 @@ export const NavList = styled.nav<{ $collapsed: boolean }>`
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  align-items: ${({ $collapsed }) => ($collapsed ? 'center' : 'stretch')};
+  align-items: ${({ $collapsed }) => ($collapsed ? "center" : "stretch")};
   gap: 0.3rem;
-`;
+`
 
 export const StyledNavLink = styled(NavLink)<{ $collapsed: boolean }>`
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: ${({ $collapsed }) => ($collapsed ? 'center' : 'flex-start')};
-  width: ${({ $collapsed }) => ($collapsed ? '2.375rem' : '100%')};
-  height: ${({ $collapsed }) => ($collapsed ? '2.375rem' : 'auto')};
-  gap: ${({ $collapsed }) => ($collapsed ? '0' : '0.75rem')};
-  padding: ${({ $collapsed }) => ($collapsed ? '0' : '0.65rem 0.75rem')};
+  justify-content: ${({ $collapsed }) => ($collapsed ? "center" : "flex-start")};
+  width: ${({ $collapsed }) => ($collapsed ? "2.375rem" : "100%")};
+  height: ${({ $collapsed }) => ($collapsed ? "2.375rem" : "auto")};
+  gap: ${({ $collapsed }) => ($collapsed ? "0" : "0.75rem")};
+  padding: ${({ $collapsed }) => ($collapsed ? "0" : "0.65rem 0.75rem")};
   border-radius: 0.5rem;
+  overflow: hidden;
   text-decoration: none;
   font-size: 0.88rem;
   font-weight: 500;
@@ -124,8 +128,8 @@ export const StyledNavLink = styled(NavLink)<{ $collapsed: boolean }>`
     opacity 0.18s ease;
 
   svg {
-    width: ${({ $collapsed }) => ($collapsed ? '1rem' : '1.125rem')};
-    height: ${({ $collapsed }) => ($collapsed ? '1rem' : '1.125rem')};
+    width: ${({ $collapsed }) => ($collapsed ? "1rem" : "1.125rem")};
+    height: ${({ $collapsed }) => ($collapsed ? "1rem" : "1.125rem")};
     flex-shrink: 0;
     opacity: 0.85;
     transition: width 0.2s ease, height 0.2s ease;
@@ -146,7 +150,7 @@ export const StyledNavLink = styled(NavLink)<{ $collapsed: boolean }>`
   }
 
   &.active::before {
-    content: '';
+    content: "";
     position: absolute;
     left: 0;
     top: 22%;
@@ -155,7 +159,7 @@ export const StyledNavLink = styled(NavLink)<{ $collapsed: boolean }>`
     border-radius: 0 0.25rem 0.25rem 0;
     background-color: ${({ theme }) => theme.colors.accent};
   }
-`;
+`
 
 export const MobileMenuContainer = styled.div`
   display: none;
@@ -167,7 +171,7 @@ export const MobileMenuContainer = styled.div`
     bottom: 1rem;
     z-index: 40;
   }
-`;
+`
 
 export const MobileTriggerButton = styled.button`
   display: inline-flex;
@@ -201,7 +205,7 @@ export const MobileTriggerButton = styled.button`
     width: 1.2rem;
     height: 1.2rem;
   }
-`;
+`
 
 export const MobileDropdown = styled.nav`
   position: absolute;
@@ -219,7 +223,7 @@ export const MobileDropdown = styled.nav`
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-`;
+`
 
 export const MobileBackdrop = styled.div`
   display: none;
@@ -230,4 +234,4 @@ export const MobileBackdrop = styled.div`
     inset: 0;
     z-index: 30;
   }
-`;
+`
