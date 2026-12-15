@@ -34,20 +34,24 @@ export class ClientsRepository implements IClientRepository {
     return docs.map((doc) => this.toDomain(doc))
   }
 
-  async edit(id: string, clientData: Partial<Omit<Client, 'id' | 'createdAt' | 'companyId'>>): Promise<Client | null> {
-    const updatedClient = await this.clientModel
-      .findOneAndUpdate(
-        { _id: id },
-        { $set: clientData },
-        { new: true }
-      )
-      .exec()
+  async edit(
+    id: string,
+    clientData: Partial<Omit<Client, "id" | "createdAt" | "updatedAt" | "companyId">>
+  ): Promise<Client | null> {
+    const { address, ...fields } = clientData
+    const update: Record<string, unknown> = { ...fields }
 
-    if(!updatedClient){
-      return null
+    if (address) {
+      Object.entries(address).forEach(([key, value]) => {
+        if (value !== undefined) update[`address.${key}`] = value
+      })
     }
 
-    return this.toDomain(updatedClient)
+    const updatedClient = await this.clientModel
+      .findOneAndUpdate({ _id: id }, { $set: update }, { new: true })
+      .exec()
+
+    return updatedClient ? this.toDomain(updatedClient) : null
   }
 
   async delete(id: string): Promise<boolean> {
@@ -59,13 +63,24 @@ export class ClientsRepository implements IClientRepository {
     return new Client({
       id: doc._id.toString(),
       name: doc.name,
-      address: doc.address,
-      phone: doc.phone,
-      email: doc.email,
+      address: doc.address
+        ? {
+            zipCode: doc.address.zipCode ?? undefined,
+            street: doc.address.street ?? undefined,
+            number: doc.address.number ?? undefined,
+            complement: doc.address.complement ?? undefined,
+            neighborhood: doc.address.neighborhood ?? undefined,
+            city: doc.address.city ?? undefined,
+            state: doc.address.state ?? undefined
+          }
+        : undefined,
+      phone: doc.phone ?? undefined,
+      email: doc.email ?? undefined,
       isLead: doc.isLead,
       companyId: doc.companyId,
-      notes: doc.notes,
-      createdAt: doc.createdAt
+      notes: doc.notes ?? undefined,
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt
     })
   }
 }
