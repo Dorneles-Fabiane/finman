@@ -3,28 +3,68 @@ import styled, { css } from "styled-components"
 export const FormGrid = styled.form`
   display: flex;
   flex-direction: column;
-  gap: 1.125rem;
+  gap: 0.95rem;
+`
+
+export const FieldRow = styled.div<{ $columns?: string }>`
+  display: grid;
+  grid-template-columns: ${({ $columns }) =>
+    $columns ?? "repeat(2, minmax(0, 1fr))"};
+  gap: 0.75rem;
+  align-items: end;
+
+  @media (max-width: 34rem) {
+    grid-template-columns: 1fr;
+  }
+`
+
+export const SectionBlock = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.85rem 0;
+  margin: 0.1rem 0;
+  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+`
+
+export const SectionHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+`
+
+export const SectionTitle = styled.span`
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: ${({ theme }) =>
+    `color-mix(in srgb, ${theme.colors.text} 52%, transparent)`};
 `
 
 export const FieldGroup = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.35rem;
+  min-width: 0;
 `
 
 export const Label = styled.label`
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  color: ${({ theme }) => theme.colors.text};
+  color: ${({ theme }) =>
+    `color-mix(in srgb, ${theme.colors.text} 86%, transparent)`};
 `
 
 const fieldBaseStyles = css`
   box-sizing: border-box;
   width: 100%;
-  min-height: 2.625rem;
-  padding: 0.55rem 0.8rem;
-  border-radius: 0.625rem;
-  font-size: 0.9rem;
+  min-width: 0;
+  min-height: 2.45rem;
+  padding: 0.475rem 0.725rem;
+  border-radius: 0.6rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   color: ${({ theme }) => theme.colors.text};
   background-color: ${({ theme }) =>
@@ -37,7 +77,7 @@ const fieldBaseStyles = css`
 
   &::placeholder {
     color: ${({ theme }) =>
-      `color-mix(in srgb, ${theme.colors.text} 50%, transparent)`};
+      `color-mix(in srgb, ${theme.colors.text} 40%, transparent)`};
   }
 
   &:focus {
@@ -89,8 +129,25 @@ const fieldBaseStyles = css`
   }
 `
 
-export const TextInput = styled.input`
+export const TextInput = styled.input<{ $uppercase?: boolean; $center?: boolean }>`
   ${fieldBaseStyles}
+  ${({ $uppercase }) =>
+    $uppercase &&
+    css`
+      text-transform: uppercase;
+    `}
+  ${({ $center }) =>
+    $center &&
+    css`
+      text-align: center;
+    `}
+`
+
+export const TextArea = styled.textarea`
+  ${fieldBaseStyles}
+  min-height: 4.25rem;
+  resize: vertical;
+  font-family: inherit;
 `
 
 export const Select = styled.select`
@@ -99,9 +156,77 @@ export const Select = styled.select`
   background-color: ${({ theme }) => theme.colors.surface};
 `
 
+export const LeadSwitchRow = styled.label`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.45rem;
+  padding: 0 0.15rem;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: ${({ theme }) => theme.colors.text};
+
+  &:has(input:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+`
+
+export const SwitchInput = styled.input`
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 2.3rem;
+  height: 1.3rem;
+  margin: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  background-color: ${({ theme }) =>
+    `color-mix(in srgb, ${theme.colors.text} 18%, ${theme.colors.background})`};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 50%;
+    background-color: #ffffff;
+    transition: transform 0.2s ease;
+  }
+
+  &:checked {
+    background-color: ${({ theme }) => theme.colors.accent};
+    border-color: ${({ theme }) => theme.colors.accent};
+  }
+
+  &:checked::after {
+    transform: translateX(0.95rem);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px
+      ${({ theme }) => `color-mix(in srgb, ${theme.colors.accent} 25%, transparent)`};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+`
+
 export const FieldError = styled.p`
   margin: 0.125rem 0 0;
-  font-size: 0.825rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: #e03131;
 `
