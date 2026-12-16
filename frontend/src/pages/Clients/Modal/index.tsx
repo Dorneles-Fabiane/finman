@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { getApiErrorMessage } from "../../../utils/error"
 import { BaseModal } from "../../../components/Modals/BaseModal"
+import type { AddressFields } from ".."
 import {
   CancelButton,
   ConfirmButton,
@@ -19,26 +20,20 @@ import {
   TextInput
 } from "./styles"
 
-export type AddressFields = {
-  street?: string
-  number?: string
-  neighborhood?: string
-  city?: string
-  state?: string
-}
-
-export type CreateClientsProps = AddressFields & {
+export type CreateClientsProps = {
   name: string
   phone?: string
   email?: string
+  address?: AddressFields
   isLead?: boolean
   notes?: string
 }
 
-export type EditClientsProps = Partial<AddressFields> & {
+export type EditClientsProps = {
   name?: string
   phone?: string
   email?: string
+  address?: AddressFields | null
   isLead?: boolean
   notes?: string
 }
@@ -48,11 +43,7 @@ export type ClientFormValues = CreateClientsProps | EditClientsProps
 export type ClientModalInitialData = {
   id: string
   name: string
-  street?: string
-  number?: string
-  neighborhood?: string
-  city?: string
-  state?: string
+  address?: AddressFields | null
   phone?: string
   email?: string
   isLead?: boolean
@@ -70,8 +61,10 @@ export type ClientModalProps = {
 
 type FormInputs = {
   name: string
+  zipCode: string
   street: string
   number: string
+  complement: string
   neighborhood: string
   city: string
   state: string
@@ -81,24 +74,75 @@ type FormInputs = {
   notes: string
 }
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PHONE_REGEX = /^\(\d{2}\)\s\d{4,5}-\d{4}$/
-
-function onlyDigits(rawValue: string): string {
-  return rawValue.replace(/\D/g, "").slice(0, 11)
+interface ViaCepResponse {
+  logradouro?: string
+  bairro?: string
+  localidade?: string
+  uf?: string
+  erro?: boolean
 }
 
-function formatPhone(rawValue: string): string {
-  const digits = onlyDigits(rawValue)
-  if (!digits) return ""
-  if (digits.length <= 2) return `(${digits}`
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE_REGEX = /^\(\d{2}\)\s\d{4,5}-\d{4}$/
+const CEP_REGEX = /^\d{5}-\d{3}$/
 
-  const ddd = digits.slice(0, 2)
-  const rest = digits.slice(2)
+const EMPTY_VALUES: FormInputs = {
+  name: "",
+  zipCode: "",
+  street: "",
+  number: "",
+  complement: "",
+  neighborhood: "",
+  city: "",
+  state: "",
+  phone: "",
+  email: "",
+  isLead: true,
+  notes: ""
+}
 
-  if (rest.length <= 4) return `(${ddd}) ${rest}`
-  if (rest.length <= 8) return `(${ddd}) ${rest.slice(0, 4)}-${rest.slice(4)}`
-  return `(${ddd}) ${rest.slice(0, 5)}-${rest.slice(5)}`
+const digits = (v = "", max = 11) => v.replace(/\D/g, "").slice(0, max)
+
+const formatCep = (v: string) => {
+  const d = digits(v, 8)
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d
+}
+
+const formatPhone = (v: string) => {
+  const d = digits(v, 11)
+  if (!d) return ""
+  if (d.length <= 2) return `(${d}`
+  const rest = d.slice(2)
+  const split = rest.length > 8 ? 5 : 4
+  return rest.length > split
+    ? `(${d.slice(0, 2)}) ${rest.slice(0, split)}-${rest.slice(split)}`
+    : `(${d.slice(0, 2)}) ${rest}`
+}
+
+function normalizeAddress(fields?: AddressFields | null): AddressFields | undefined {
+  if (!fields) return undefined
+
+  const raw: Record<keyof AddressFields, string> = {
+    zipCode: digits(fields.zipCode ?? "", 8),
+    street: fields.street?.trim() ?? "",
+    number: fields.number?.trim() ?? "",
+    complement: fields.complement?.trim() ?? "",
+    neighborhood: fields.neighborhood?.trim() ?? "",
+    city: fields.city?.trim() ?? "",
+    state: fields.state?.trim().toUpperCase() ?? ""
+  }
+
+  const clean = Object.fromEntries(
+    Object.entries(raw).filter(([, val]) => Boolean(val))
+  ) as AddressFields
+
+  return Object.keys(clean).length ? clean : undefined
+}
+
+async function fetchViaCep(cep: string, signal: AbortSignal): Promise<ViaCepResponse> {
+  const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal })
+  if (!res.ok) throw new Error("Falha ao consultar o CEP.")
+  return res.json()
 }
 
 export function ClientsModal({
@@ -111,145 +155,173 @@ export function ClientsModal({
 }: ClientModalProps) {
   const isCreate = mode === "create"
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [cepError, setCepError] = useState<string | null>(null)
+  const [isFetchingCep, setIsFetchingCep] = useState(false)
 
-  const initialId = initialData?.id ?? null
-  const initialName = initialData?.name ?? ""
-  const initialStreet = initialData?.street ?? ""
-  const initialNumber = initialData?.number ?? ""
-  const initialNeighborhood = initialData?.neighborhood ?? ""
-  const initialCity = initialData?.city ?? ""
-  const initialState = initialData?.state ?? ""
-  const initialPhoneDigits = onlyDigits(initialData?.phone ?? "")
-  const initialPhone = formatPhone(initialPhoneDigits)
-  const initialEmail = initialData?.email ?? ""
-  const initialIsLead = initialData?.isLead ?? true
-  const initialNotes = initialData?.notes ?? ""
+  const cepAbortRef = useRef<AbortController | null>(null)
+  const lastFetchedCepRef = useRef("")
+
+  useEffect(() => {
+    return () => {
+      cepAbortRef.current?.abort()
+    }
+  }, [])
+
+  const stopCepFetch = useCallback(() => {
+    cepAbortRef.current?.abort()
+    cepAbortRef.current = null
+    setIsFetchingCep(false)
+  }, [])
 
   const {
     register,
     handleSubmit,
     reset,
-    trigger,
     watch,
     setValue,
     formState: { errors, isSubmitting }
   } = useForm<FormInputs>({
     mode: "onChange",
     reValidateMode: "onChange",
-    defaultValues: {
-      name: initialName,
-      street: initialStreet,
-      number: initialNumber,
-      neighborhood: initialNeighborhood,
-      city: initialCity,
-      state: initialState,
-      phone: initialPhone,
-      email: initialEmail,
-      isLead: initialIsLead,
-      notes: initialNotes
-    }
+    defaultValues: EMPTY_VALUES
   })
 
   useEffect(() => {
+    stopCepFetch()
+    lastFetchedCepRef.current = ""
+    setSubmitError(null)
+    setCepError(null)
+
     if (!isOpen) return
 
-    setSubmitError(null)
+    const addr = initialData?.address ?? {}
+
     reset(
       {
-        name: initialName,
-        street: initialStreet,
-        number: initialNumber,
-        neighborhood: initialNeighborhood,
-        city: initialCity,
-        state: initialState,
-        phone: initialPhone,
-        email: initialEmail,
-        isLead: initialIsLead,
-        notes: initialNotes
+        name: initialData?.name ?? "",
+        zipCode: formatCep(addr.zipCode ?? ""),
+        street: addr.street ?? "",
+        number: addr.number ?? "",
+        complement: addr.complement ?? "",
+        neighborhood: addr.neighborhood ?? "",
+        city: addr.city ?? "",
+        state: (addr.state ?? "").toUpperCase(),
+        phone: formatPhone(initialData?.phone ?? ""),
+        email: initialData?.email ?? "",
+        isLead: initialData?.isLead ?? true,
+        notes: initialData?.notes ?? ""
       },
       { keepIsValid: false }
     )
-  }, [
-    isOpen,
-    initialId,
-    initialName,
-    initialStreet,
-    initialNumber,
-    initialNeighborhood,
-    initialCity,
-    initialState,
-    initialPhone,
-    initialEmail,
-    initialIsLead,
-    initialNotes,
-    reset
-  ])
+  }, [isOpen, initialData?.id, reset, stopCepFetch])
+
+  const handleZipCodeChange = useCallback(
+    (rawValue: string) => {
+      const formatted = formatCep(rawValue)
+      const d = digits(formatted, 8)
+
+      setValue("zipCode", formatted, { shouldDirty: true, shouldValidate: true })
+      setCepError(null)
+
+      if (d.length < 8) {
+        stopCepFetch()
+        lastFetchedCepRef.current = ""
+        return
+      }
+
+      if (!CEP_REGEX.test(formatted) || d === lastFetchedCepRef.current) return
+
+      cepAbortRef.current?.abort()
+      lastFetchedCepRef.current = d
+
+      const controller = new AbortController()
+      cepAbortRef.current = controller
+      setIsFetchingCep(true)
+
+      fetchViaCep(d, controller.signal)
+        .then((data) => {
+          if (controller.signal.aborted) return
+
+          if (data.erro) {
+            setCepError("CEP não encontrado.")
+            return
+          }
+
+          const updates: Partial<Record<"street" | "neighborhood" | "city" | "state", string>> = {
+            street: data.logradouro?.trim() || "",
+            neighborhood: data.bairro?.trim() || "",
+            city: data.localidade?.trim() || "",
+            state: data.uf?.trim().toUpperCase() || ""
+          }
+
+          ;(Object.keys(updates) as Array<keyof typeof updates>).forEach((field) => {
+            setValue(field, updates[field] ?? "", { shouldDirty: true, shouldValidate: true })
+          })
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return
+          lastFetchedCepRef.current = ""
+          console.error("Erro ao buscar CEP no ViaCEP:", err)
+          setCepError("Não foi possível consultar o CEP.")
+        })
+        .finally(() => {
+          if (cepAbortRef.current === controller) {
+            cepAbortRef.current = null
+            setIsFetchingCep(false)
+          }
+        })
+    },
+    [stopCepFetch, setValue]
+  )
 
   const watchedName = watch("name") ?? ""
-  const watchedEmail = watch("email") ?? ""
-  const watchedPhone = watch("phone") ?? ""
-  const watchedState = watch("state") ?? ""
-
-  const trimmedName = watchedName.trim()
-  const trimmedEmail = watchedEmail.trim()
-  const trimmedPhone = watchedPhone.trim()
-  const trimmedState = watchedState.trim()
-
-  const isNameValid = isCreate
-    ? trimmedName.length >= 3
-    : trimmedName.length === 0 || trimmedName.length >= 3
-
-  const isEmailValid =
-    trimmedEmail.length === 0 || EMAIL_REGEX.test(trimmedEmail)
-
-  const isPhoneValid =
-    trimmedPhone.length === 0 || PHONE_REGEX.test(trimmedPhone)
-
-  const isStateValid =
-    trimmedState.length === 0 || trimmedState.length === 2
-
   const busy = isLoading || isSubmitting
-  const isConfirmDisabled =
-    busy || !(isNameValid && isEmailValid && isPhoneValid && isStateValid)
+  const missingNameOnCreate = isCreate && !watchedName.trim()
+  const isConfirmDisabled = busy || isFetchingCep || missingNameOnCreate
 
   const onValidSubmit = async (values: FormInputs) => {
+    stopCepFetch()
     setSubmitError(null)
 
     const name = values.name.trim()
-    const street = values.street.trim()
-    const number = values.number.trim()
-    const neighborhood = values.neighborhood.trim()
-    const city = values.city.trim()
-    const state = values.state.trim().toUpperCase()
-    const phoneDigits = onlyDigits(values.phone)
+    const phoneDigits = digits(values.phone, 11)
     const email = values.email.trim()
-    const isLead = values.isLead
     const notes = values.notes.trim()
+
+    const addr = initialData?.address ?? {}
+    const initialPhoneDigits = digits(initialData?.phone ?? "", 11)
+
+    const currentAddress = normalizeAddress(values)
+    const previousAddress = normalizeAddress({
+      zipCode: digits(addr.zipCode ?? "", 8),
+      street: addr.street,
+      number: addr.number,
+      complement: addr.complement,
+      neighborhood: addr.neighborhood,
+      city: addr.city,
+      state: addr.state
+    })
+
+    const addressChanged =
+      Boolean(currentAddress) &&
+      JSON.stringify(currentAddress) !== JSON.stringify(previousAddress)
 
     const payload: ClientFormValues = isCreate
       ? {
           name,
-          ...(street ? { street } : {}),
-          ...(number ? { number } : {}),
-          ...(neighborhood ? { neighborhood } : {}),
-          ...(city ? { city } : {}),
-          ...(state ? { state } : {}),
+          ...(currentAddress ? { address: currentAddress } : {}),
           ...(phoneDigits ? { phone: phoneDigits } : {}),
           ...(email ? { email } : {}),
-          isLead,
+          isLead: values.isLead,
           ...(notes ? { notes } : {})
         }
       : {
-          ...(name && name !== initialName ? { name } : {}),
-          ...(street !== initialStreet ? { street } : {}),
-          ...(number !== initialNumber ? { number } : {}),
-          ...(neighborhood !== initialNeighborhood ? { neighborhood } : {}),
-          ...(city !== initialCity ? { city } : {}),
-          ...(state !== initialState ? { state } : {}),
+          ...(name && name !== (initialData?.name ?? "") ? { name } : {}),
+          ...(addressChanged ? { address: currentAddress } : {}),
           ...(phoneDigits !== initialPhoneDigits ? { phone: phoneDigits } : {}),
-          ...(email !== initialEmail ? { email } : {}),
-          ...(isLead !== initialIsLead ? { isLead } : {}),
-          ...(notes !== initialNotes ? { notes } : {})
+          ...(email !== (initialData?.email ?? "") ? { email } : {}),
+          ...(values.isLead !== (initialData?.isLead ?? true) ? { isLead: values.isLead } : {}),
+          ...(notes !== (initialData?.notes ?? "") ? { notes } : {})
         }
 
     try {
@@ -259,22 +331,15 @@ export function ClientsModal({
     }
   }
 
-  const footer = useMemo(
-    () => (
-      <>
-        <CancelButton type="button" onClick={onClose} disabled={busy}>
-          Cancelar
-        </CancelButton>
-        <ConfirmButton
-          type="submit"
-          form="client-form"
-          disabled={isConfirmDisabled}
-        >
-          {busy ? "Salvando..." : isCreate ? "Criar" : "Salvar"}
-        </ConfirmButton>
-      </>
-    ),
-    [busy, isConfirmDisabled, isCreate, onClose]
+  const footer = (
+    <>
+      <CancelButton type="button" onClick={onClose} disabled={busy}>
+        Cancelar
+      </CancelButton>
+      <ConfirmButton type="submit" form="client-form" disabled={isConfirmDisabled}>
+        {busy ? "Salvando..." : isCreate ? "Criar" : "Salvar"}
+      </ConfirmButton>
+    </>
   )
 
   return (
@@ -289,6 +354,9 @@ export function ClientsModal({
       <FormGrid
         id="client-form"
         onSubmit={handleSubmit(onValidSubmit)}
+        onChange={() => {
+          setSubmitError((prev) => (prev ? null : prev))
+        }}
         noValidate
       >
         <FieldGroup>
@@ -299,16 +367,10 @@ export function ClientsModal({
             placeholder="Nome completo ou razão social"
             disabled={busy}
             {...register("name", {
-              onChange: () => {
-                if (submitError) setSubmitError(null)
-                if (errors.name) void trigger("name")
-              },
               validate: (v) => {
                 const trimmed = v.trim()
                 if (isCreate && !trimmed) return "Informe o nome."
-                if (trimmed && trimmed.length < 3) {
-                  return "Nome deve ter no mínimo 3 caracteres."
-                }
+                if (trimmed && trimmed.length < 3) return "Nome deve ter no mínimo 3 caracteres."
                 return true
               }
             })}
@@ -325,17 +387,8 @@ export function ClientsModal({
               placeholder="cliente@empresa.com"
               disabled={busy}
               {...register("email", {
-                onChange: () => {
-                  if (submitError) setSubmitError(null)
-                  if (errors.email) void trigger("email")
-                },
-                validate: (v) => {
-                  const trimmed = v.trim()
-                  if (trimmed && !EMAIL_REGEX.test(trimmed)) {
-                    return "Informe um e-mail válido."
-                  }
-                  return true
-                }
+                validate: (v) =>
+                  !v.trim() || EMAIL_REGEX.test(v.trim()) || "Informe um e-mail válido."
               })}
             />
             {errors.email && <FieldError role="alert">{errors.email.message}</FieldError>}
@@ -351,21 +404,13 @@ export function ClientsModal({
               placeholder="(55) 99999-9999"
               disabled={busy}
               {...register("phone", {
-                onChange: (e) => {
-                  if (submitError) setSubmitError(null)
-                  const formatted = formatPhone(e.target.value)
-                  setValue("phone", formatted, {
+                onChange: (e) =>
+                  setValue("phone", formatPhone(e.target.value), {
                     shouldDirty: true,
                     shouldValidate: true
-                  })
-                },
-                validate: (v) => {
-                  const trimmed = v.trim()
-                  if (trimmed && !PHONE_REGEX.test(trimmed)) {
-                    return "Informe um telefone válido."
-                  }
-                  return true
-                }
+                  }),
+                validate: (v) =>
+                  !v.trim() || PHONE_REGEX.test(v.trim()) || "Informe um telefone válido."
               })}
             />
             {errors.phone && <FieldError role="alert">{errors.phone.message}</FieldError>}
@@ -374,16 +419,7 @@ export function ClientsModal({
           <FieldGroup>
             <Label htmlFor="client-is-lead">Lead</Label>
             <LeadSwitchRow htmlFor="client-is-lead">
-              <SwitchInput
-                id="client-is-lead"
-                type="checkbox"
-                disabled={busy}
-                {...register("isLead", {
-                  onChange: () => {
-                    if (submitError) setSubmitError(null)
-                  }
-                })}
-              />
+              <SwitchInput id="client-is-lead" type="checkbox" disabled={busy} {...register("isLead")} />
             </LeadSwitchRow>
           </FieldGroup>
         </FieldRow>
@@ -393,7 +429,26 @@ export function ClientsModal({
             <SectionTitle>Endereço</SectionTitle>
           </SectionHeader>
 
-          <FieldRow $columns="minmax(0, 2.8fr) minmax(0, 0.85fr)">
+          <FieldRow $columns="8.5rem minmax(0, 1fr)">
+            <FieldGroup>
+              <Label htmlFor="client-zipcode">CEP</Label>
+              <TextInput
+                id="client-zipcode"
+                type="text"
+                inputMode="numeric"
+                maxLength={9}
+                placeholder="97573-000"
+                disabled={busy}
+                {...register("zipCode", {
+                  onChange: (e) => handleZipCodeChange(e.target.value),
+                  validate: (v) =>
+                    !v.trim() || CEP_REGEX.test(v.trim()) || "Informe um CEP válido."
+                })}
+              />
+              {errors.zipCode && <FieldError role="alert">{errors.zipCode.message}</FieldError>}
+              {!errors.zipCode && cepError && <FieldError role="alert">{cepError}</FieldError>}
+            </FieldGroup>
+
             <FieldGroup>
               <Label htmlFor="client-street">Rua</Label>
               <TextInput
@@ -401,16 +456,13 @@ export function ClientsModal({
                 type="text"
                 placeholder="Rua / Estrada"
                 disabled={busy}
-                {...register("street", {
-                  onChange: () => {
-                    if (submitError) setSubmitError(null)
-                    if (errors.street) void trigger("street")
-                  }
-                })}
+                {...register("street")}
               />
               {errors.street && <FieldError role="alert">{errors.street.message}</FieldError>}
             </FieldGroup>
+          </FieldRow>
 
+          <FieldRow $columns="6.5rem minmax(0, 1fr) minmax(0, 1.15fr)">
             <FieldGroup>
               <Label htmlFor="client-number">Número</Label>
               <TextInput
@@ -418,18 +470,25 @@ export function ClientsModal({
                 type="text"
                 placeholder="1628"
                 disabled={busy}
-                {...register("number", {
-                  onChange: () => {
-                    if (submitError) setSubmitError(null)
-                    if (errors.number) void trigger("number")
-                  }
-                })}
+                {...register("number")}
               />
               {errors.number && <FieldError role="alert">{errors.number.message}</FieldError>}
             </FieldGroup>
-          </FieldRow>
 
-          <FieldRow $columns="minmax(0, 1.1fr) minmax(0, 1.45fr) 4.25rem">
+            <FieldGroup>
+              <Label htmlFor="client-complement">Complemento</Label>
+              <TextInput
+                id="client-complement"
+                type="text"
+                placeholder="Apto, casa, bloco..."
+                disabled={busy}
+                {...register("complement")}
+              />
+              {errors.complement && (
+                <FieldError role="alert">{errors.complement.message}</FieldError>
+              )}
+            </FieldGroup>
+
             <FieldGroup>
               <Label htmlFor="client-neighborhood">Bairro</Label>
               <TextInput
@@ -437,18 +496,15 @@ export function ClientsModal({
                 type="text"
                 placeholder="Centro"
                 disabled={busy}
-                {...register("neighborhood", {
-                  onChange: () => {
-                    if (submitError) setSubmitError(null)
-                    if (errors.neighborhood) void trigger("neighborhood")
-                  }
-                })}
+                {...register("neighborhood")}
               />
               {errors.neighborhood && (
                 <FieldError role="alert">{errors.neighborhood.message}</FieldError>
               )}
             </FieldGroup>
+          </FieldRow>
 
+          <FieldRow $columns="minmax(0, 1fr) 4.5rem">
             <FieldGroup>
               <Label htmlFor="client-city">Cidade</Label>
               <TextInput
@@ -456,12 +512,7 @@ export function ClientsModal({
                 type="text"
                 placeholder="Santana do Livramento"
                 disabled={busy}
-                {...register("city", {
-                  onChange: () => {
-                    if (submitError) setSubmitError(null)
-                    if (errors.city) void trigger("city")
-                  }
-                })}
+                {...register("city")}
               />
               {errors.city && <FieldError role="alert">{errors.city.message}</FieldError>}
             </FieldGroup>
@@ -477,17 +528,7 @@ export function ClientsModal({
                 $center
                 disabled={busy}
                 {...register("state", {
-                  onChange: () => {
-                    if (submitError) setSubmitError(null)
-                    if (errors.state) void trigger("state")
-                  },
-                  validate: (v) => {
-                    const trimmed = v.trim()
-                    if (trimmed && trimmed.length !== 2) {
-                      return "2 letras."
-                    }
-                    return true
-                  }
+                  validate: (v) => !v.trim() || v.trim().length === 2 || "2 letras."
                 })}
               />
               {errors.state && <FieldError role="alert">{errors.state.message}</FieldError>}
@@ -502,12 +543,7 @@ export function ClientsModal({
             rows={2}
             placeholder="Anotações sobre atendimento, preferências ou referências..."
             disabled={busy}
-            {...register("notes", {
-              onChange: () => {
-                if (submitError) setSubmitError(null)
-                if (errors.notes) void trigger("notes")
-              }
-            })}
+            {...register("notes")}
           />
           {errors.notes && <FieldError role="alert">{errors.notes.message}</FieldError>}
         </FieldGroup>

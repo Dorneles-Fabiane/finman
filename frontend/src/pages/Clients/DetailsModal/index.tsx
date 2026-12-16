@@ -1,6 +1,6 @@
 import { MessageCircle, Pencil } from "lucide-react"
 import { BaseModal } from "../../../components/Modals/BaseModal"
-import type { Client } from "../index"
+import type { AddressFields, Client } from "../index"
 import {
   ClientTitleBlock,
   DetailCard,
@@ -49,24 +49,58 @@ function buildWhatsAppUrl(value?: string | null): string | null {
   return `https://wa.me/${normalized}`
 }
 
-function getFullAddressText(client: Client): string {
-  if (!client.address) return "-"
-  if (typeof client.address === "string") {
-    return client.address.trim() || "-"
+function formatZipCodeDisplay(zipCode?: string | null): string | undefined {
+  if (!zipCode) return undefined
+  const digits = zipCode.replace(/\D/g, "")
+  if (digits.length === 8) {
+    return `${digits.slice(0, 5)}-${digits.slice(5)}`
   }
+  const trimmed = zipCode.trim()
+  return trimmed || undefined
+}
 
-  const streetAndNumber = [client.address.street, client.address.number]
-    .filter(Boolean)
-    .join(", ")
-  const cityAndState = [client.address.city, client.address.state]
-    .filter(Boolean)
-    .join("/")
+function formatAddressObjectText(address: AddressFields): string {
+  const street = address.street?.trim()
+  const number = address.number?.trim()
+  const complement = address.complement?.trim()
+  const neighborhood = address.neighborhood?.trim()
+  const city = address.city?.trim()
+  const state = address.state?.trim().toUpperCase()
+  const zipCode = formatZipCodeDisplay(address.zipCode)
+
+  const streetAndNumber = street
+    ? number
+      ? `${street}, ${number}`
+      : street
+    : number || ""
+
+  const streetWithComplement = streetAndNumber
+    ? complement
+      ? `${streetAndNumber} (${complement})`
+      : streetAndNumber
+    : complement || ""
+
+  const cityAndState =
+    city && state ? `${city}/${state}` : city || state || ""
+
+  const cityStateAndZip = cityAndState
+    ? zipCode
+      ? `${cityAndState} • CEP ${zipCode}`
+      : cityAndState
+    : zipCode
+      ? `CEP ${zipCode}`
+      : ""
 
   return (
-    [streetAndNumber, client.address.neighborhood, cityAndState]
+    [streetWithComplement, neighborhood, cityStateAndZip]
       .filter(Boolean)
       .join(" • ") || "-"
   )
+}
+
+function getFullAddressText(client: Client): string {
+  if (!client.address) return "-"
+  return formatAddressObjectText(client.address)
 }
 
 export function ClientDetailsModal({

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useTransition } from "react"
+import { useEffect, useState } from "react"
 import { Info, Pencil, Plus, Trash2 } from "lucide-react"
 import { DataGrid, type GridColumn } from "../../components/DataGrid"
 import { ActionModal } from "../../components/Modals/ActionModal"
@@ -15,8 +15,10 @@ import {
 } from "./styles"
 
 export interface AddressFields {
+  zipCode?: string | null
   street?: string | null
   number?: string | null
+  complement?: string | null
   neighborhood?: string | null
   city?: string | null
   state?: string | null
@@ -27,10 +29,12 @@ export interface Client {
   name: string
   email?: string
   phone?: string
-  address?: string | AddressFields | null
+  address?: AddressFields | null
   isLead?: boolean
   notes?: string
+  companyId?: string
   createdAt?: string
+  updatedAt?: string
 }
 
 export type FormModalState =
@@ -38,96 +42,50 @@ export type FormModalState =
   | { mode: "edit"; client: Client }
   | null
 
-function unmaskPhone(value?: string | null): string {
-  if (!value) return ""
-  return value.replace(/\D/g, "").slice(0, 11)
-}
+const onlyDigits = (value?: string | null, max = 11) =>
+  (value ?? "").replace(/\D/g, "").slice(0, max)
 
 function formatPhoneDisplay(value?: string | null): string {
-  const digits = unmaskPhone(value)
+  const digits = onlyDigits(value)
   if (!digits) return "-"
   if (digits.length <= 2) return `(${digits}`
 
   const ddd = digits.slice(0, 2)
   const rest = digits.slice(2)
+  const split = rest.length > 8 ? 5 : 4
 
-  if (digits.length <= 6) {
-    return `(${ddd}) ${rest}`
-  }
-
-  if (digits.length <= 10) {
-    const firstPart = rest.slice(0, 4)
-    const secondPart = rest.slice(4)
-    return secondPart ? `(${ddd}) ${firstPart}-${secondPart}` : `(${ddd}) ${firstPart}`
-  }
-
-  return `(${ddd}) ${rest.slice(0, 5)}-${rest.slice(5)}`
+  return rest.length > split
+    ? `(${ddd}) ${rest.slice(0, split)}-${rest.slice(split)}`
+    : `(${ddd}) ${rest}`
 }
 
-function formatFullAddressParts(parts: AddressFields): string {
-  const street = parts.street?.trim()
-  const number = parts.number?.trim()
-  const neighborhood = parts.neighborhood?.trim()
-  const city = parts.city?.trim()
-  const state = parts.state?.trim().toUpperCase()
+function normalizeAddress(
+  address?: AddressFields | null
+): AddressFields | undefined {
+  if (!address) return undefined
 
-  const streetPart = street
-    ? number
-      ? `${street}, ${number}`
-      : street
-    : number || ""
+  const entries = Object.entries({
+    zipCode: onlyDigits(address.zipCode, 8),
+    street: address.street?.trim() ?? "",
+    number: address.number?.trim() ?? "",
+    complement: address.complement?.trim() ?? "",
+    neighborhood: address.neighborhood?.trim() ?? "",
+    city: address.city?.trim() ?? "",
+    state: address.state?.trim().toUpperCase() ?? ""
+  }).filter(([, val]) => Boolean(val))
 
-  const cityStatePart =
-    city && state ? `${city}/${state}` : city || state || ""
-
-  const locationPart = [neighborhood, cityStatePart].filter(Boolean).join(", ")
-  return [streetPart, locationPart].filter(Boolean).join(" • ")
+  return entries.length ? (Object.fromEntries(entries) as AddressFields) : undefined
 }
 
-/**
- * Na grid, exibe apenas Rua, Número e Bairro para manter a tabela limpa.
- */
-function formatGridAddress(address?: string | AddressFields | null): string {
+function formatGridAddress(address?: AddressFields | null): string {
   if (!address) return "-"
 
-  if (typeof address === "string") {
-    const trimmed = address.trim()
-    if (!trimmed) return "-"
+  const streetPart = [address.street?.trim(), address.number?.trim()]
+    .filter(Boolean)
+    .join(", ")
+  const neighborhood = address.neighborhood?.trim()
 
-    const parts = trimmed
-      .split("•")
-      .map((item) => item.trim())
-      .filter(Boolean)
-
-    if (parts.length <= 1) {
-      return parts[0] || "-"
-    }
-
-    const streetAndNumber = parts[0]
-    const neighborhoodOnly = parts[1]?.split(",")[0]?.trim()
-
-    return [streetAndNumber, neighborhoodOnly].filter(Boolean).join(" • ") || "-"
-  }
-
-  const streetAndNumber = address.street?.trim()
-    ? address.number?.trim()
-      ? `${address.street.trim()}, ${address.number.trim()}`
-      : address.street.trim()
-    : address.number?.trim() || ""
-
-  const neighborhood = address.neighborhood?.trim() || ""
-
-  return [streetAndNumber, neighborhood].filter(Boolean).join(" • ") || "-"
-}
-
-function hasAnyAddressInput(values: ClientFormValues): boolean {
-  return Boolean(
-    values.street?.trim() ||
-      values.number?.trim() ||
-      values.neighborhood?.trim() ||
-      values.city?.trim() ||
-      values.state?.trim()
-  )
+  return [streetPart, neighborhood].filter(Boolean).join(" • ") || "-"
 }
 
 function buildClientPayload(
@@ -135,44 +93,28 @@ function buildClientPayload(
   isCreate: boolean,
   existingClient?: Client
 ) {
-  const {
-    street: _street,
-    number: _number,
-    neighborhood: _neighborhood,
-    city: _city,
-    state: _state,
-    phone,
-    ...rest
-  } = values
-
-  const cleanPhone = unmaskPhone(phone)
-  const formattedAddress = formatFullAddressParts(values)
-  const touchedAddress = hasAnyAddressInput(values)
-  const existingAddress =
-    typeof existingClient?.address === "string"
-      ? existingClient.address.trim()
-      : existingClient?.address
-        ? formatFullAddressParts(existingClient.address)
-        : ""
+  const { phone, address, ...rest } = values
+  const cleanPhone = phone !== undefined ? onlyDigits(phone) : undefined
+  const incomingAddr = normalizeAddress(address)
 
   if (isCreate) {
     return {
       ...rest,
       ...(cleanPhone ? { phone: cleanPhone } : {}),
-      ...(formattedAddress ? { address: formattedAddress } : {})
+      ...(incomingAddr ? { address: incomingAddr } : {})
     }
   }
 
+  const existingAddr = normalizeAddress(existingClient?.address)
+  const addressChanged =
+    address !== undefined &&
+    Boolean(incomingAddr) &&
+    JSON.stringify(incomingAddr) !== JSON.stringify(existingAddr)
+
   return {
     ...rest,
-    ...(phone !== undefined ? { phone: cleanPhone } : {}),
-    ...(formattedAddress
-      ? { address: formattedAddress }
-      : touchedAddress
-        ? { address: "" }
-        : existingAddress
-          ? { address: existingAddress }
-          : {})
+    ...(cleanPhone !== undefined ? { phone: cleanPhone } : {}),
+    ...(addressChanged && incomingAddr ? { address: incomingAddr } : {})
   }
 }
 
@@ -183,11 +125,9 @@ export function ClientsList() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [formModal, setFormModal] = useState<FormModalState>(null)
   const [selectedClient, setSelectedClient] = useState<Client | null>(null)
-
   const [clientToDelete, setClientToDelete] = useState<Client | null>(null)
-
-  const [isSavingClient, startSavingTransition] = useTransition()
-  const [isDeleting, startDeletingTransition] = useTransition()
+  const [isSaving, setIsSaving] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -214,148 +154,145 @@ export function ClientsList() {
   const handleConfirmForm = async (values: ClientFormValues) => {
     if (!formModal) return
 
-    const currentModal = formModal
-
-    if (currentModal.mode === "create") {
-      const payload = buildClientPayload(values, true)
-      const { data } = await api.post<Client>("/clients", payload)
-      startSavingTransition(() => {
+    setIsSaving(true)
+    try {
+      if (formModal.mode === "create") {
+        const payload = buildClientPayload(values, true)
+        const { data } = await api.post<Client>("/clients", payload)
         setClients((prev) => [...prev, data])
-        setFormModal(null)
-      })
-      return
-    }
-
-    const payload = buildClientPayload(values, false, currentModal.client)
-    const { data } = await api.patch<Client>(
-      `/clients/${currentModal.client.id}`,
-      payload
-    )
-    startSavingTransition(() => {
-      setClients((prev) =>
-        prev.map((item) => (item.id === data.id ? data : item))
-      )
+      } else {
+        const currentClient = formModal.client
+        const payload = buildClientPayload(values, false, currentClient)
+        console.log("patch payload", payload)
+        const { data } = await api.patch<Client>(
+          `/clients/${currentClient.id}`,
+          payload
+        )
+        setClients((prev) =>
+          prev.map((item) => (item.id === data.id ? data : item))
+        )
+      }
       setFormModal(null)
-    })
+    } finally {
+      setIsSaving(false)
+    }
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!clientToDelete) return
 
     const targetId = clientToDelete.id
     setDeleteError(null)
+    setIsDeleting(true)
 
-    startDeletingTransition(async () => {
-      try {
-        await api.delete(`/clients/${targetId}`)
-        setClients((prev) => prev.filter((item) => item.id !== targetId))
-        setClientToDelete(null)
-      } catch (err) {
-        console.error("Erro ao remover cliente:", err)
-        setDeleteError("Não foi possível excluir o cliente.")
-      }
-    })
+    try {
+      await api.delete(`/clients/${targetId}`)
+      setClients((prev) => prev.filter((item) => item.id !== targetId))
+      setClientToDelete(null)
+    } catch (err) {
+      console.error("Erro ao remover cliente:", err)
+      setDeleteError("Não foi possível excluir o cliente.")
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
-  const columns = useMemo<GridColumn<Client>[]>(
-    () => [
-      {
-        key: "name",
-        header: "Nome",
-        width: "minmax(9rem, 1.1fr)",
-        mobileSlot: "primary",
-        render: (client) => (
-          <EllipsisText title={client.name}>{client.name}</EllipsisText>
-        )
-      },
-      {
-        key: "email",
-        header: "Email",
-        width: "minmax(10rem, 1.2fr)",
-        mobileSlot: "secondary",
-        render: (client) => {
-          const value = client.email || "-"
-          return <EllipsisText title={value}>{value}</EllipsisText>
-        }
-      },
-      {
-        key: "phone",
-        header: "Telefone",
-        width: "minmax(8.5rem, 1fr)",
-        mobileSlot: "meta",
-        render: (client) => {
-          const formatted = formatPhoneDisplay(client.phone)
-          return <EllipsisText title={formatted}>{formatted}</EllipsisText>
-        }
-      },
-      {
-        key: "address",
-        header: "Endereço",
-        width: "minmax(13rem, 1.6fr)",
-        hideOnMobile: true,
-        render: (client) => {
-          const gridAddress = formatGridAddress(client.address)
-          return (
-            <EllipsisText title={gridAddress}>{gridAddress}</EllipsisText>
-          )
-        }
-      },
-      {
-        key: "isLead",
-        header: "Tipo",
-        width: "minmax(6.5rem, 0.8fr)",
-        hideOnMobile: true,
-        render: (client) => {
-          const label = client.isLead ? "Lead" : "Cliente"
-          return <EllipsisText title={label}>{label}</EllipsisText>
-        }
-      },
-      {
-        key: "actions",
-        header: "Ações",
-        width: "6.5rem",
-        align: "center",
-        render: (client) => (
-          <ClientActions>
-            <IconButton
-              type="button"
-              $size="sm"
-              $variant="secondary"
-              aria-label={`Visualizar ${client.name}`}
-              title="Detalhes"
-              onClick={() => setSelectedClient(client)}
-            >
-              <Info />
-            </IconButton>
-            <IconButton
-              type="button"
-              $size="sm"
-              $variant="secondary"
-              aria-label={`Editar ${client.name}`}
-              title="Editar"
-              onClick={() => setFormModal({ mode: "edit", client })}
-            >
-              <Pencil />
-            </IconButton>
-            <IconButton
-              type="button"
-              $size="sm"
-              $variant="danger"
-              aria-label={`Excluir ${client.name}`}
-              title="Excluir"
-              onClick={() => {
-                setDeleteError(null)
-                setClientToDelete(client)
-              }}
-            >
-              <Trash2 />
-            </IconButton>
-          </ClientActions>
-        )
+  const columns: GridColumn<Client>[] = [
+    {
+      key: "name",
+      header: "Nome",
+      width: "minmax(9rem, 1.1fr)",
+      mobileSlot: "primary",
+      render: (client) => (
+        <EllipsisText title={client.name}>{client.name}</EllipsisText>
+      )
+    },
+    {
+      key: "email",
+      header: "Email",
+      width: "minmax(10rem, 1.2fr)",
+      mobileSlot: "secondary",
+      render: (client) => {
+        const value = client.email || "-"
+        return <EllipsisText title={value}>{value}</EllipsisText>
       }
-    ],
-    []
-  )
+    },
+    {
+      key: "phone",
+      header: "Telefone",
+      width: "minmax(8.5rem, 1fr)",
+      mobileSlot: "meta",
+      render: (client) => {
+        const formatted = formatPhoneDisplay(client.phone)
+        return <EllipsisText title={formatted}>{formatted}</EllipsisText>
+      }
+    },
+    {
+      key: "address",
+      header: "Endereço",
+      width: "minmax(16rem, 2.3fr)",
+      hideOnMobile: true,
+      render: (client) => {
+        const gridAddress = formatGridAddress(client.address)
+        return <EllipsisText title={gridAddress}>{gridAddress}</EllipsisText>
+      }
+    },
+    {
+      key: "isLead",
+      header: "Tipo",
+      width: "minmax(6.5rem, 0.8fr)",
+      hideOnMobile: true,
+      render: (client) => {
+        const label = client.isLead ? "Lead" : "Cliente"
+        return <EllipsisText title={label}>{label}</EllipsisText>
+      }
+    },
+    {
+      key: "actions",
+      header: "Ações",
+      width: "6.5rem",
+      align: "center",
+      render: (client) => (
+        <ClientActions>
+          <IconButton
+            type="button"
+            $size="sm"
+            $variant="secondary"
+            aria-label={`Visualizar ${client.name}`}
+            title="Detalhes"
+            onClick={() => setSelectedClient(client)}
+          >
+            <Info />
+          </IconButton>
+          <IconButton
+            type="button"
+            $size="sm"
+            $variant="secondary"
+            aria-label={`Editar ${client.name}`}
+            title="Editar"
+            onClick={() => setFormModal({ mode: "edit", client })}
+          >
+            <Pencil />
+          </IconButton>
+          <IconButton
+            type="button"
+            $size="sm"
+            $variant="danger"
+            aria-label={`Excluir ${client.name}`}
+            title="Excluir"
+            onClick={() => {
+              setDeleteError(null)
+              setClientToDelete(client)
+            }}
+          >
+            <Trash2 />
+          </IconButton>
+        </ClientActions>
+      )
+    }
+  ]
+
+  const deleteName = clientToDelete?.name ?? ""
 
   return (
     <SectionWrapper>
@@ -393,15 +330,8 @@ export function ClientsList() {
       <ClientsModal
         isOpen={Boolean(formModal)}
         mode={formModal?.mode ?? "create"}
-        initialData={
-          formModal?.mode === "edit"
-            ? (() => {
-                const { address: _address, ...restClient } = formModal.client
-                return restClient
-              })()
-            : null
-        }
-        isLoading={isSavingClient}
+        initialData={formModal?.mode === "edit" ? formModal.client : null}
+        isLoading={isSaving}
         onConfirm={handleConfirmForm}
         onClose={() => setFormModal(null)}
       />
@@ -414,10 +344,10 @@ export function ClientsList() {
             <p>
               Tem certeza que deseja excluir o cliente{" "}
               <strong>
-                {clientToDelete && clientToDelete.name.length <= 22 ? (
-                  <NoWrapText>{clientToDelete.name}</NoWrapText>
+                {deleteName.length <= 22 ? (
+                  <NoWrapText>{deleteName}</NoWrapText>
                 ) : (
-                  clientToDelete?.name
+                  deleteName
                 )}
               </strong>
               ?
