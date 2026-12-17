@@ -11,9 +11,11 @@ import {
 export type GridColumn<T> = {
   key: string
   header: string
-  width: string // ex.: "minmax(8rem, 1fr)", "minmax(10rem, 1.3fr)", "4.5rem"
+  width: string
   align?: "left" | "center" | "right"
   hideHeaderOnMobile?: boolean
+  hideOnMobile?: boolean
+  mobileSlot?: "primary" | "secondary" | "meta"
   render: (item: T) => ReactNode
 }
 
@@ -71,8 +73,15 @@ export function DataGrid<T>({
 
       {items.map((item) => (
         <GridRow key={getRowKey(item)} $columnsTemplate={columnsTemplate}>
-          {columns.map((col) => (
-            <GridCell key={col.key} $align={col.align}>
+          {columns.map((col, index) => (
+            <GridCell
+              key={col.key}
+              $align={col.align}
+              $mobileSlot={col.mobileSlot}
+              $hideOnMobile={col.hideOnMobile}
+              $colIndex={index}
+              $isLastCol={index === columns.length - 1}
+            >
               {col.render(item)}
             </GridCell>
           ))}

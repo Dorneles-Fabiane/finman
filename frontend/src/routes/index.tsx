@@ -5,6 +5,7 @@ import { Layout } from '../components/Layout';
 import { Login } from '../pages/Login';
 import { Home } from '../pages/Home';
 import { UsersList } from '../pages/Users';
+import { ClientsList } from '../pages/Clients';
 
 function PrivateRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -37,6 +38,15 @@ export function AppRoutes({ toggleTheme }: AppRoutesProps) {
             element={
               <PrivateRoute>
                 <UsersList />
+              </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="/clients"
+            element={
+              <PrivateRoute>
+                <ClientsList />
               </PrivateRoute>
             }
           />

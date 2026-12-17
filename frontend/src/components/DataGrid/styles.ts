@@ -4,6 +4,13 @@ export type AlignedProps = {
   $align?: "left" | "center" | "right"
 }
 
+export type GridCellProps = AlignedProps & {
+  $mobileSlot?: "primary" | "secondary" | "meta"
+  $hideOnMobile?: boolean
+  $colIndex: number
+  $isLastCol: boolean
+}
+
 export const GridContainer = styled.div`
   display: flex;
   flex-direction: column;
@@ -80,9 +87,9 @@ export const GridRow = styled.div<{ $columnsTemplate: string }>`
       "secondary secondary"
       "meta actions";
     align-items: center;
-    row-gap: 0.35rem;
+    row-gap: 0.55rem;
     column-gap: 0.75rem;
-    padding: 0.9rem 1rem;
+    padding: 0.95rem 1rem;
     border: 1px solid ${({ theme }) => theme.colors.border};
     border-radius: 0.875rem;
     background-color: ${({ theme }) =>
@@ -101,7 +108,7 @@ export const GridRow = styled.div<{ $columnsTemplate: string }>`
   }
 `
 
-export const GridCell = styled.div<AlignedProps>`
+export const GridCell = styled.div<GridCellProps>`
   min-width: 0;
   font-size: 0.9rem;
   text-align: ${({ $align = "left" }) => $align};
@@ -114,46 +121,64 @@ export const GridCell = styled.div<AlignedProps>`
     `}
 
   @media (max-width: 45rem) {
+    ${({ $hideOnMobile }) =>
+      $hideOnMobile &&
+      css`
+        display: none;
+      `}
+
     text-align: left;
 
-    &:first-child {
-      grid-area: primary;
-      font-size: 0.975rem;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      color: ${({ theme }) => theme.colors.text};
-    }
+    /* Primary (padrão: 1ª coluna) */
+    ${({ $mobileSlot, $colIndex }) =>
+      ($mobileSlot === "primary" || (!$mobileSlot && $colIndex === 0)) &&
+      css`
+        grid-area: primary;
+        font-size: 0.975rem;
+        font-weight: 600;
+        line-height: 1.35;
+        letter-spacing: -0.01em;
+        color: ${({ theme }) => theme.colors.text};
+      `}
 
-    &:nth-child(2) {
-      grid-area: secondary;
-      font-size: 0.82rem;
-      color: ${({ theme }) =>
-        `color-mix(in srgb, ${theme.colors.text} 68%, transparent)`};
-      margin-bottom: 0.25rem;
-    }
+    /* Secondary (padrão: 2ª coluna) */
+    ${({ $mobileSlot, $colIndex }) =>
+      ($mobileSlot === "secondary" || (!$mobileSlot && $colIndex === 1)) &&
+      css`
+        grid-area: secondary;
+        font-size: 0.82rem;
+        line-height: 1.4;
+        color: ${({ theme }) =>
+          `color-mix(in srgb, ${theme.colors.text} 68%, transparent)`};
+        margin-top: 0.05rem;
+        margin-bottom: 0;
+      `}
 
-    &:nth-child(3):not(:last-child) {
-      grid-area: meta;
-      justify-self: start;
-      padding: 0.2rem 0.55rem;
-      border-radius: 999px;
-      font-size: 0.73rem;
-      font-weight: 600;
-      background-color: ${({ theme }) =>
-        `color-mix(in srgb, ${theme.colors.text} 7%, transparent)`};
-      border: 1px solid
-        ${({ theme }) => `color-mix(in srgb, ${theme.colors.text} 12%, transparent)`};
-      color: ${({ theme }) =>
-        `color-mix(in srgb, ${theme.colors.text} 84%, transparent)`};
-    }
+    /* Meta (padrão: 3ª coluna quando não é a última) */
+    ${({ $mobileSlot, $colIndex, $isLastCol }) =>
+      ($mobileSlot === "meta" ||
+        (!$mobileSlot && $colIndex === 2 && !$isLastCol)) &&
+      css`
+        grid-area: meta;
+        justify-self: start;
+        align-self: center;
+        font-size: 0.85rem;
+        line-height: 1.35;
+        color: ${({ theme }) =>
+          `color-mix(in srgb, ${theme.colors.text} 85%, transparent)`};
+      `}
 
-    &:last-child:not(:first-child) {
-      grid-area: actions;
-      display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      gap: 0.35rem;
-    }
+    /* Actions (última coluna) */
+    ${({ $isLastCol, $colIndex }) =>
+      $isLastCol &&
+      $colIndex > 0 &&
+      css`
+        grid-area: actions;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 0.35rem;
+      `}
   }
 `
 
