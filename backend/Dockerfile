@@ -1,23 +1,38 @@
-# 1. Imagem base leve com Node 22
-FROM node:22-alpine
 
-# 2. Ativa o pnpm nativo do Node (Corepack)
-RUN corepack enable && corepack prepare pnpm@latest --activate
+FROM node:22-slim AS base
 
-# 3. Define a pasta de trabalho dentro do container
-WORKDIR /usr/src/app
+# Ativa o Corepack para disponibilizar o pnpm
+RUN corepack enable pnpm && corepack prepare pnpm@12.23.0 --activate
 
-# 4. Copia apenas os manifestos primeiro (aproveita o cache do Docker)
-COPY package.json pnpm-lock.yaml ./
+WORKDIR /app
 
-# 5. Instala as dependências dentro do container
+# Dependências
+FROM base AS deps
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+
 RUN pnpm install --frozen-lockfile
 
-# 6. Copia o restante do código
+# Build
+FROM deps AS build
+
 COPY . .
 
-# 7. Expõe a porta padrão do NestJS
+RUN pnpm build
+
+RUN pnpm prune --prod
+
+# Produção
+FROM base AS runner
+
+ENV NODE_ENV=production
+
+WORKDIR /app
+
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+
 EXPOSE 3000
 
-# 8. Roda o servidor em modo watch (hot-reload)
-CMD ["pnpm", "run", "start:dev"]
+CMD ["node", "dist/main.js"]

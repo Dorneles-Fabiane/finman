@@ -1,0 +1,47 @@
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: finman-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?Defina MONGO_INITDB_ROOT_USERNAME no .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Defina MONGO_INITDB_ROOT_PASSWORD no .env}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - finman-net
+
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: finman-mongo-express
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: "mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/?authSource=admin"
+      ME_CONFIG_BASICAUTH_USERNAME: ${ME_CONFIG_BASICAUTH_USERNAME:?ME_CONFIG_BASICAUTH_USERNAME is not set in .env}
+      ME_CONFIG_BASICAUTH_PASSWORD: ${ME_CONFIG_BASICAUTH_PASSWORD:?ME_CONFIG_BASICAUTH_PASSWORD is not set in .env}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - finman-net
+
+volumes:
+  mongo_data:
+    external: true
+    name: finman_mongo_data
+
+networks:
+  finman-net:
+    name: finman-net
+    driver: bridge
