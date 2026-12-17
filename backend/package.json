@@ -1,11 +1,11 @@
 {
   "name": "backend",
   "version": "0.0.1",
-  "description": "",
-  "author": "",
+  "author": "Dorneles-Fabiane",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "build": "nest build",
     "deploy": "nest deploy",

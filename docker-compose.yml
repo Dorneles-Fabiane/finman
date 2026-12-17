@@ -1,10 +1,11 @@
 services:
-
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      target: deps
     container_name: finman-backend
+    command: pnpm run start:dev
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -12,8 +13,8 @@ services:
       MONGO_URI: mongodb://admin:adminpassword@mongodb:27017/finman?authSource=admin
       PORT: "3000"
     volumes:
-      - ./backend:/usr/src/app
-      - /usr/src/app/node_modules
+      - ./backend:/app
+      - /app/node_modules
     networks:
       - finman-net
 
