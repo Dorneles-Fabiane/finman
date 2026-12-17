@@ -13,17 +13,14 @@ export class ClientModel {
   @Prop({ type: String, required: true })
   name: string
 
-  @Prop({
-    type: AddressSchema,
-    default: () => ({})
-  })
-  address: Address
+  @Prop({ type: AddressSchema })
+  address?: Address
 
-  @Prop({ type: String, default: null })
-  phone: string | null
+  @Prop({ type: String })
+  phone?: string
 
-  @Prop({ type: String, default: null })
-  email: string | null
+  @Prop({ type: String })
+  email?: string
 
   @Prop({ type: Boolean, default: true })
   isLead: boolean
@@ -31,8 +28,8 @@ export class ClientModel {
   @Prop({ type: String, required: true, ref: CompanyModel.name })
   companyId: string
 
-  @Prop({ type: String, default: null })
-  notes: string | null
+  @Prop({ type: String })
+  notes?: string
 }
 
 export const ClientSchema = SchemaFactory.createForClass(ClientModel)
