@@ -14,9 +14,8 @@ export const phoneSchema = z.preprocess(
   z
     .string()
     .trim()
-    .transform(onlyDigits)
-    .refine((digits) => digits.length >= 10 && digits.length <= 15, {
-      message: "Telefone deve conter entre 10 e 15 dígitos"
+    .regex(/^\+[1-9]\d{1,14}$/, {
+      message: 'Telefone deve estar no formato internacional E.164'
     })
     .optional()
 )
