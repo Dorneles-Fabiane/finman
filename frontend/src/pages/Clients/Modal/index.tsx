@@ -12,13 +12,17 @@ import {
   FormGrid,
   Label,
   LeadSwitchRow,
+  PhoneInputRow,
   SectionBlock,
   SectionHeader,
   SectionTitle,
+  Select,
   SwitchInput,
   TextArea,
   TextInput
 } from "./styles"
+
+import parsePhoneNumber , { AsYouType, isValidPhoneNumber } from "libphonenumber-js/min"
 
 export type CreateClientsProps = {
   name: string
@@ -63,6 +67,7 @@ type FormInputs = {
   name: string
   zipCode: string
   street: string
+  country: "BR" | "UY"
   number: string
   complement: string
   neighborhood: string
@@ -83,7 +88,6 @@ interface ViaCepResponse {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PHONE_REGEX = /^\(\d{2}\)\s\d{4,5}-\d{4}$/
 const CEP_REGEX = /^\d{5}-\d{3}$/
 
 const EMPTY_VALUES: FormInputs = {
@@ -95,28 +99,34 @@ const EMPTY_VALUES: FormInputs = {
   neighborhood: "",
   city: "",
   state: "",
+  country: "BR",
   phone: "",
   email: "",
   isLead: true,
   notes: ""
 }
 
-const digits = (v = "", max = 11) => v.replace(/\D/g, "").slice(0, max)
-
 const formatCep = (v: string) => {
   const d = digits(v, 8)
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d
 }
 
-const formatPhone = (v: string) => {
-  const d = digits(v, 11)
-  if (!d) return ""
-  if (d.length <= 2) return `(${d}`
-  const rest = d.slice(2)
-  const split = rest.length > 8 ? 5 : 4
-  return rest.length > split
-    ? `(${d.slice(0, 2)}) ${rest.slice(0, split)}-${rest.slice(split)}`
-    : `(${d.slice(0, 2)}) ${rest}`
+const digits = (v = "", max = 11) => v.replace(/\D/g, "").slice(0, max)
+
+const formatPhone = (value: string, country: "BR" | "UY") => {
+  let digits = value.replace(/\D/g, "")
+
+  if (!digits) return ""
+
+  const formatter = new AsYouType(country)
+  const formatted = formatter.input(digits)
+
+  // libphonenumber-js does not apply the expected as-you-type formatting for Uruguayan numbers
+  if (country === "UY" && digits.length === 8) {
+    return formatter.getNumber()?.formatNational() ?? formatted
+  }
+
+  return formatted
 }
 
 function normalizeAddress(fields?: AddressFields | null): AddressFields | undefined {
@@ -196,6 +206,12 @@ export function ClientsModal({
 
     const addr = initialData?.address ?? {}
 
+    const parsedPhone = initialData?.phone
+      ? parsePhoneNumber(`${initialData.phone}`)
+      : undefined
+
+    const phoneCountry = parsedPhone?.country === "UY" ? "UY" : "BR"
+
     reset(
       {
         name: initialData?.name ?? "",
@@ -206,7 +222,8 @@ export function ClientsModal({
         neighborhood: addr.neighborhood ?? "",
         city: addr.city ?? "",
         state: (addr.state ?? "").toUpperCase(),
-        phone: formatPhone(initialData?.phone ?? ""),
+        country: phoneCountry,
+        phone: parsedPhone?.formatNational() ?? "",
         email: initialData?.email ?? "",
         isLead: initialData?.isLead ?? true,
         notes: initialData?.notes ?? ""
@@ -258,10 +275,9 @@ export function ClientsModal({
             setValue(field, updates[field] ?? "", { shouldDirty: true, shouldValidate: true })
           })
         })
-        .catch((err) => {
+        .catch(() => {
           if (controller.signal.aborted) return
           lastFetchedCepRef.current = ""
-          console.error("Erro ao buscar CEP no ViaCEP:", err)
           setCepError("Não foi possível consultar o CEP.")
         })
         .finally(() => {
@@ -275,6 +291,7 @@ export function ClientsModal({
   )
 
   const watchedName = watch("name") ?? ""
+  const watchedCountry = watch("country") ?? "BR"
   const busy = isLoading || isSubmitting
   const missingNameOnCreate = isCreate && !watchedName.trim()
   const isConfirmDisabled = busy || isFetchingCep || missingNameOnCreate
@@ -284,12 +301,10 @@ export function ClientsModal({
     setSubmitError(null)
 
     const name = values.name.trim()
-    const phoneDigits = digits(values.phone, 11)
     const email = values.email.trim()
     const notes = values.notes.trim()
 
     const addr = initialData?.address ?? {}
-    const initialPhoneDigits = digits(initialData?.phone ?? "", 11)
 
     const currentAddress = normalizeAddress(values)
     const previousAddress = normalizeAddress({
@@ -302,6 +317,18 @@ export function ClientsModal({
       state: addr.state
     })
 
+    const parsedPhone = values.phone.trim()
+      ? parsePhoneNumber(values.phone, values.country)
+      : undefined
+
+    const phone = parsedPhone?.isValid()
+      ? parsedPhone.number
+      : undefined
+
+    const initialPhone = initialData?.phone
+      ? parsePhoneNumber(initialData.phone)?.number
+      : undefined
+
     const addressChanged =
       Boolean(currentAddress) &&
       JSON.stringify(currentAddress) !== JSON.stringify(previousAddress)
@@ -310,7 +337,7 @@ export function ClientsModal({
       ? {
           name,
           ...(currentAddress ? { address: currentAddress } : {}),
-          ...(phoneDigits ? { phone: phoneDigits } : {}),
+          ...(phone ? { phone: phone } : {}),
           ...(email ? { email } : {}),
           isLead: values.isLead,
           ...(notes ? { notes } : {})
@@ -318,7 +345,7 @@ export function ClientsModal({
       : {
           ...(name && name !== (initialData?.name ?? "") ? { name } : {}),
           ...(addressChanged ? { address: currentAddress } : {}),
-          ...(phoneDigits !== initialPhoneDigits ? { phone: phoneDigits } : {}),
+          ...(phone !== initialPhone ? { phone: phone } : {}),
           ...(email !== (initialData?.email ?? "") ? { email } : {}),
           ...(values.isLead !== (initialData?.isLead ?? true) ? { isLead: values.isLead } : {}),
           ...(notes !== (initialData?.notes ?? "") ? { notes } : {})
@@ -359,26 +386,34 @@ export function ClientsModal({
         }}
         noValidate
       >
-        <FieldGroup>
-          <Label htmlFor="client-name">Nome</Label>
-          <TextInput
-            id="client-name"
-            type="text"
-            placeholder="Nome completo ou razão social"
-            disabled={busy}
-            {...register("name", {
-              validate: (v) => {
-                const trimmed = v.trim()
-                if (isCreate && !trimmed) return "Informe o nome."
-                if (trimmed && trimmed.length < 3) return "Nome deve ter no mínimo 3 caracteres."
-                return true
-              }
-            })}
-          />
-          {errors.name && <FieldError role="alert">{errors.name.message}</FieldError>}
-        </FieldGroup>
+        <FieldRow $columns="minmax(0, 1fr) 3rem auto">
+          <FieldGroup>
+            <Label htmlFor="client-name">Nome</Label>
+            <TextInput
+              id="client-name"
+              type="text"
+              placeholder="Nome completo ou razão social"
+              disabled={busy}
+              {...register("name", {
+                validate: (v) => {
+                  const trimmed = v.trim()
+                  if (isCreate && !trimmed) return "Informe o nome."
+                  if (trimmed && trimmed.length < 3) return "Nome deve ter no mínimo 3 caracteres."
+                  return true
+                }
+              })}
+            />
+            {errors.name && <FieldError role="alert">{errors.name.message}</FieldError>}
+          </FieldGroup>
+          <FieldGroup>
+              <Label htmlFor="client-is-lead">Lead</Label>
+              <LeadSwitchRow htmlFor="client-is-lead">
+                <SwitchInput id="client-is-lead" type="checkbox" disabled={busy} {...register("isLead")} />
+              </LeadSwitchRow>
+          </FieldGroup>
+        </FieldRow>
 
-        <FieldRow $columns="minmax(0, 1fr) 9rem auto">
+        <FieldRow $columns="1fr 0.875fr">
           <FieldGroup>
             <Label htmlFor="client-email">E-mail</Label>
             <TextInput
@@ -396,31 +431,43 @@ export function ClientsModal({
 
           <FieldGroup>
             <Label htmlFor="client-phone">Telefone</Label>
-            <TextInput
-              id="client-phone"
-              type="tel"
-              inputMode="numeric"
-              maxLength={15}
-              placeholder="(55) 99999-9999"
-              disabled={busy}
-              {...register("phone", {
-                onChange: (e) =>
-                  setValue("phone", formatPhone(e.target.value), {
-                    shouldDirty: true,
-                    shouldValidate: true
-                  }),
-                validate: (v) =>
-                  !v.trim() || PHONE_REGEX.test(v.trim()) || "Informe um telefone válido."
-              })}
-            />
-            {errors.phone && <FieldError role="alert">{errors.phone.message}</FieldError>}
-          </FieldGroup>
 
-          <FieldGroup>
-            <Label htmlFor="client-is-lead">Lead</Label>
-            <LeadSwitchRow htmlFor="client-is-lead">
-              <SwitchInput id="client-is-lead" type="checkbox" disabled={busy} {...register("isLead")} />
-            </LeadSwitchRow>
+            <PhoneInputRow>
+              <Select
+                id="phone-country"
+                aria-label="País do telefone"
+                {...register("country")}
+              >
+                <option value="BR">🇧🇷 +55</option>
+                <option value="UY">🇺🇾 +598</option>
+              </Select>
+
+              <TextInput
+                id="client-phone"
+                type="tel"
+                inputMode="numeric"
+                maxLength={15}
+                placeholder={
+                  watchedCountry === "BR"
+                    ? "(55) 99999-9999"
+                    : "99 123 456"
+                }
+                disabled={busy}
+                {...register("phone", {
+                  onChange: (e) =>
+                    setValue("phone", formatPhone(e.target.value, watchedCountry), {
+                      shouldDirty: true,
+                      shouldValidate: true
+                    }),
+                  validate: (v) =>
+                    !v.trim() || isValidPhoneNumber(v.trim(), watchedCountry) || "Informe um telefone válido."
+                })}
+              />
+            </PhoneInputRow>
+
+            {errors.phone && (
+              <FieldError role="alert">{errors.phone.message}</FieldError>
+            )}
           </FieldGroup>
         </FieldRow>
 

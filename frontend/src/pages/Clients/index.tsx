@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 import { Info, Pencil, Plus, Trash2 } from "lucide-react"
+import { parsePhoneNumber } from "libphonenumber-js/min"
+
 import { DataGrid, type GridColumn } from "../../components/DataGrid"
 import { ActionModal } from "../../components/Modals/ActionModal"
 import { NoWrapText } from "../../components/Modals/ActionModal/styles"
@@ -42,21 +44,15 @@ export type FormModalState =
   | { mode: "edit"; client: Client }
   | null
 
-const onlyDigits = (value?: string | null, max = 11) =>
-  (value ?? "").replace(/\D/g, "").slice(0, max)
-
 function formatPhoneDisplay(value?: string | null): string {
-  const digits = onlyDigits(value)
-  if (!digits) return "-"
-  if (digits.length <= 2) return `(${digits}`
+  if (!value) return "-"
 
-  const ddd = digits.slice(0, 2)
-  const rest = digits.slice(2)
-  const split = rest.length > 8 ? 5 : 4
+  const normalized = value.startsWith("+")
+    ? value
+    : `+${value.replace(/\D/g, "")}`
 
-  return rest.length > split
-    ? `(${ddd}) ${rest.slice(0, split)}-${rest.slice(split)}`
-    : `(${ddd}) ${rest}`
+  const phone = parsePhoneNumber(normalized)
+  return phone?.formatNational() ?? value
 }
 
 function normalizeAddress(
@@ -65,7 +61,7 @@ function normalizeAddress(
   if (!address) return undefined
 
   const entries = Object.entries({
-    zipCode: onlyDigits(address.zipCode, 8),
+    zipCode: (address.zipCode ?? "").replace(/\D/g, "").slice(0, 8),
     street: address.street?.trim() ?? "",
     number: address.number?.trim() ?? "",
     complement: address.complement?.trim() ?? "",
@@ -88,24 +84,32 @@ function formatGridAddress(address?: AddressFields | null): string {
   return [streetPart, neighborhood].filter(Boolean).join(" • ") || "-"
 }
 
+function normalizePhone(value?: string) {
+  return value?.replace(/\D/g, '') ?? ''
+}
+
 function buildClientPayload(
   values: ClientFormValues,
   isCreate: boolean,
   existingClient?: Client
 ) {
   const { phone, address, ...rest } = values
-  const cleanPhone = phone !== undefined ? onlyDigits(phone) : undefined
   const incomingAddr = normalizeAddress(address)
 
   if (isCreate) {
     return {
       ...rest,
-      ...(cleanPhone ? { phone: cleanPhone } : {}),
+      ...(phone ? { phone } : {}),
       ...(incomingAddr ? { address: incomingAddr } : {})
     }
   }
 
+  const phoneChanged =
+    phone !== undefined &&
+    normalizePhone(phone) !== normalizePhone(existingClient?.phone)
+
   const existingAddr = normalizeAddress(existingClient?.address)
+
   const addressChanged =
     address !== undefined &&
     Boolean(incomingAddr) &&
@@ -113,7 +117,7 @@ function buildClientPayload(
 
   return {
     ...rest,
-    ...(cleanPhone !== undefined ? { phone: cleanPhone } : {}),
+    ...(phoneChanged ? { phone } : {}),
     ...(addressChanged && incomingAddr ? { address: incomingAddr } : {})
   }
 }
@@ -139,9 +143,8 @@ export function ClientsList() {
         setClients(data)
         setError(null)
       })
-      .catch((err) => {
+      .catch(() => {
         if (controller.signal.aborted) return
-        console.error("Erro ao buscar clientes:", err)
         setError("Não foi possível carregar os clientes.")
       })
       .finally(() => {
@@ -190,7 +193,6 @@ export function ClientsList() {
       setClients((prev) => prev.filter((item) => item.id !== targetId))
       setClientToDelete(null)
     } catch (err) {
-      console.error("Erro ao remover cliente:", err)
       setDeleteError("Não foi possível excluir o cliente.")
     } finally {
       setIsDeleting(false)
