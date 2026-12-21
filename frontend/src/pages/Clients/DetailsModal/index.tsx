@@ -1,4 +1,5 @@
 import { MessageCircle, Pencil } from "lucide-react"
+import { parsePhoneNumber } from "libphonenumber-js/min"
 import { BaseModal } from "../../../components/Modals/BaseModal"
 import type { AddressFields, Client } from "../index"
 import {
@@ -20,33 +21,22 @@ interface ClientDetailsModalProps {
 
 function formatPhoneDisplay(value?: string | null): string {
   if (!value) return "-"
-  const digits = value.replace(/\D/g, "").slice(0, 11)
-  if (!digits) return "-"
-  if (digits.length <= 2) return `(${digits}`
 
-  const ddd = digits.slice(0, 2)
-  const rest = digits.slice(2)
+  const normalized = value.startsWith("+")
+    ? value
+    : `+${value.replace(/\D/g, "")}`
 
-  if (digits.length <= 6) {
-    return `(${ddd}) ${rest}`
-  }
+  const phone = parsePhoneNumber(normalized)
 
-  if (digits.length <= 10) {
-    const firstPart = rest.slice(0, 4)
-    const secondPart = rest.slice(4)
-    return secondPart ? `(${ddd}) ${firstPart}-${secondPart}` : `(${ddd}) ${firstPart}`
-  }
-
-  return `(${ddd}) ${rest.slice(0, 5)}-${rest.slice(5)}`
+  return phone?.formatNational() ?? value
 }
 
 function buildWhatsAppUrl(value?: string | null): string | null {
   if (!value) return null
-  const digits = value.replace(/\D/g, "").slice(0, 11)
-  if (digits.length < 10) return null
 
-  const normalized = digits.startsWith("55") ? digits : `55${digits}`
-  return `https://wa.me/${normalized}`
+  const digits = value.replace(/\D/g, "")
+
+  return digits ? `https://wa.me/${digits}` : null
 }
 
 function formatZipCodeDisplay(zipCode?: string | null): string | undefined {

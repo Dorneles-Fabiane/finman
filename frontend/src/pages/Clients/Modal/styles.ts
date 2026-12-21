@@ -18,6 +18,73 @@ export const FieldRow = styled.div<{ $columns?: string }>`
   }
 `
 
+export const PhoneInputRow = styled.div`
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: 0.65rem;
+  background: ${({ theme }) => theme.colors.surface};
+  overflow: hidden;
+
+  &:focus-within {
+    border-color: ${({ theme }) => theme.colors.accent};
+  }
+
+  > select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 4.8rem;
+    flex: 0 0 4.8rem;
+    padding: 0 1.1rem 0 0.45rem;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    background-color: ${({ theme }) => theme.colors.surface};
+    color: ${({ theme }) => theme.colors.text};
+    cursor: pointer;
+    font-size: 0.8rem;
+  }
+
+  &:has(> select option[value="UY"]:checked) > select {
+    width: 5.3rem;
+    flex-basis: 5.3rem;
+  }
+
+  > input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    background: transparent;
+
+    border-left: 1px solid ${({ theme }) => theme.colors.border};
+    padding-left: 0.65rem;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: auto;
+    left: 3.700rem;
+    top: 50%;
+    width: 0.4rem;
+    height: 0.4rem;
+    border-right: 1.5px solid ${({ theme }) => theme.colors.text};
+    border-bottom: 1.5px solid ${({ theme }) => theme.colors.text};
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+  }
+
+  &:has(> select option[value="UY"]:checked)::after {
+    left: 4.1rem;
+  }
+`
+
 export const SectionBlock = styled.div`
   display: flex;
   flex-direction: column;
@@ -159,7 +226,7 @@ export const Select = styled.select`
 export const LeadSwitchRow = styled.label`
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
   min-height: 2.45rem;
   padding: 0 0.15rem;
   white-space: nowrap;
@@ -180,8 +247,8 @@ export const SwitchInput = styled.input`
   -webkit-appearance: none;
   position: relative;
   flex-shrink: 0;
-  width: 2.3rem;
-  height: 1.3rem;
+  width: 3rem;
+  height: 1.4rem;
   margin: 0;
   border-radius: 999px;
   cursor: pointer;
@@ -195,10 +262,10 @@ export const SwitchInput = styled.input`
   &::after {
     content: "";
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 0.9rem;
-    height: 0.9rem;
+    top: 0.1rem;
+    left: 0.125rem;
+    width: 1.1rem;
+    height: 1.1rem;
     border-radius: 50%;
     background-color: #ffffff;
     transition: transform 0.2s ease;
@@ -210,7 +277,7 @@ export const SwitchInput = styled.input`
   }
 
   &:checked::after {
-    transform: translateX(0.95rem);
+    transform: translateX(1.375rem);
   }
 
   &:focus-visible {
